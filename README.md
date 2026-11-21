@@ -9,7 +9,7 @@ Python 3.11, 3.12 or 3.13.
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,server]"
 ```
 
 On Linux and macOS activate the environment with `source .venv/bin/activate`.

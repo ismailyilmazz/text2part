@@ -1,7 +1,7 @@
 import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 SCHEMA_VERSION = "1.0"
 MIN_SIZE = 0.5
@@ -102,10 +102,23 @@ class UnsupportedFeature(Model):
     detail: Annotated[str, Field(max_length=200)] = ""
 
 
+class Effect(Model):
+    option: Annotated[int, Field(strict=True, ge=0, le=5)]
+    path: Annotated[str, Field(max_length=80, pattern=r"^[a-z_]+(\.([a-z_]+|[0-9]+))*$")]
+    value: Coordinate | Literal["through"]
+
+
 class Question(Model):
     id: Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")]
     text: Annotated[str, Field(min_length=1, max_length=300)]
     options: Annotated[tuple[Annotated[str, Field(min_length=1, max_length=120)], ...], Field(max_length=6)] = ()
+    effects: Annotated[tuple[Effect, ...], Field(max_length=12)] = ()
+
+    @model_validator(mode="after")
+    def effects_match_options(self) -> "Question":
+        if any(effect.option >= len(self.options) for effect in self.effects):
+            raise ValueError("every effect must refer to an existing option")
+        return self
 
 
 class SpecProposal(Model):
