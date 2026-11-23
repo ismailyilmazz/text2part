@@ -3,6 +3,7 @@ import json
 import os
 import platform
 import tempfile
+import threading
 import time
 import uuid
 from datetime import UTC, datetime
@@ -16,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "tests" / "golden" / "specs"
 MAX_WAITS = 3
 MAX_WAIT_SECONDS = 120
+BUSY_WAIT_SECONDS = 30
+BUSY = ("model_unavailable", "model_timeout")
 NEW_PART = "An 80 x 80 x 8 mm plate with 5 mm rounded corners and a 3 by 2 grid of 5 mm through holes at 20 mm pitch."
 AMBIGUOUS = "A 60 x 40 x 5 mm plate with four M6 bolt holes, 8 mm in from each corner."
 TAPPED = "A 40 x 40 x 10 mm block with an M5 tapped hole in the middle."
@@ -110,6 +113,7 @@ class Trial:
         self.sleep = sleep
         self.service = self.new_service("main")
         self.checks = []
+        self.skipped = []
         self.outcomes = []
         self.verbose = False
         self.base = None
@@ -125,10 +129,15 @@ class Trial:
         for waited in range(MAX_WAITS + 1):
             response = service.message(payload) if action == "message" else service.approve(payload)
             failure = response.get("error") or {}
-            if failure.get("code") != "quota_exceeded" or waited == MAX_WAITS:
+            code = failure.get("code")
+            if code not in ("quota_exceeded", *BUSY) or waited == MAX_WAITS:
                 break
-            wait = min(failure.get("retry_after") or 60, MAX_WAIT_SECONDS)
-            self.out(f"    quota reached; waiting {wait} s and sending the same request again")
+            if code == "quota_exceeded":
+                wait = min(failure.get("retry_after") or 60, MAX_WAIT_SECONDS)
+                self.out(f"    quota reached; waiting {wait} s and sending the same request again")
+            else:
+                wait = min(BUSY_WAIT_SECONDS * 2**waited, MAX_WAIT_SECONDS)
+                self.out(f"    Gemini is busy ({code}); waiting {wait} s and sending the same request again")
             self.sleep(wait)
         calls = self.recorder.calls[before:]
         self.out("    " + describe(action, response, calls, time.perf_counter() - started))
@@ -145,6 +154,10 @@ class Trial:
             self.out("      spec: " + json.dumps(result.get("spec")))
             for line in (result.get("program") or "").splitlines():
                 self.out("      | " + line)
+
+    def skip(self, name: str, response: dict) -> None:
+        self.skipped.append(name)
+        self.out(f"    check: {name}: not measured ({(response.get('error') or {}).get('code')})")
 
     def check(self, name: str, passed: bool) -> None:
         self.checks.append((name, passed))
@@ -271,6 +284,9 @@ def run_recipes(trial: Trial) -> None:
         trial.out(f"recipe {name}: {message}")
         request_id = new_id()
         first, _ = trial.call("message", {"request_id": request_id, "message": message})
+        if first.get("phase") == "error":
+            trial.skip(f"{name} spec matches the golden spec", first)
+            continue
         trial.check(f"{name} spec matches the golden spec", same_spec(first.get("spec"), golden_spec(name)))
         if first.get("spec_status") == "VALID":
             trial.call("approve", {"request_id": request_id, "action": "approve"})
@@ -301,6 +317,8 @@ def summary(trial: Trial, seconds: float) -> list[str]:
     lines.append("  outcomes: " + (", ".join(f"{key} {value}" for key, value in counts.items()) or "none"))
     passed = sum(1 for _, ok in trial.checks if ok)
     lines.append(f"  checks: {passed} of {len(trial.checks)} as expected")
+    if trial.skipped:
+        lines.append(f"  not measured because of model errors: {len(trial.skipped)}")
     lines.append(f"  model calls: {len(trial.recorder.calls)}, wall time: {seconds:.0f} s")
     return lines
 
@@ -348,7 +366,24 @@ def main() -> int:
     print("text2part agent trial")
     print(f"model: {model.model} ({source}), suite: {args.suite}, pause: {args.pause} s")
     print(f"python {platform.python_version()} on {platform.system()}, {datetime.now(UTC):%Y-%m-%d %H:%M} UTC")
-    run(model, args.suite, print, pause=args.pause, verbose=args.verbose)
+    failures = []
+
+    def work() -> None:
+        try:
+            run(model, args.suite, print, pause=args.pause, verbose=args.verbose)
+        except BaseException as failure:
+            failures.append(failure)
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    try:
+        while worker.is_alive():
+            worker.join(0.2)
+    except KeyboardInterrupt:
+        print("stopped by the user")
+        return 130
+    if failures:
+        raise failures[0]
     return 0
 
 

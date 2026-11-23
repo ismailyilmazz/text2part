@@ -1,6 +1,9 @@
+import _thread
 import json
 import os
 import sys
+import threading
+import time
 
 import pytest
 
@@ -151,3 +154,59 @@ def test_the_local_server_listens_only_on_this_computer(tmp_path, monkeypatch, c
     monkeypatch.setattr(run_server, "ROOT", tmp_path / "empty")
     monkeypatch.setattr(os, "environ", {})
     assert run_server.main() == 2
+
+
+def recipe_replies(*first: object) -> dict:
+    specs = [json.dumps({"spec": golden_spec(name)}) for name in RECIPES]
+    return {"SPEC": [*first, *specs], "CODE": [coder] * len(RECIPES)}
+
+
+def test_a_busy_model_is_waited_out_and_asked_again():
+    waits, lines = [], []
+    busy = ModelError("model_unavailable", "Gemini is temporarily unavailable (HTTP 503).")
+    trial = run(
+        ScriptedModel(recipe_replies(busy, busy)), "recipes", lines.append, executor=executor, sleep=waits.append
+    )
+    assert waits == [30, 60]
+    assert "    Gemini is busy (model_unavailable); waiting 60 s and sending the same request again" in lines
+    assert [name for name, passed in trial.checks if not passed] == [] and len(trial.checks) == len(RECIPES)
+
+
+def test_a_model_that_stays_busy_is_reported_as_not_measured():
+    waits, lines = [], []
+    busy = ModelError("model_unavailable", "Gemini is temporarily unavailable (HTTP 503).")
+    replies = recipe_replies(busy, busy, busy, busy)
+    trial = run(ScriptedModel(replies), "recipes", lines.append, executor=executor, sleep=waits.append)
+    assert waits == [30, 60, 120]
+    assert "    check: P1 spec matches the golden spec: not measured (model_unavailable)" in lines
+    assert trial.skipped == ["P1 spec matches the golden spec"] and len(trial.checks) == len(RECIPES) - 1
+    assert "  not measured because of model errors: 1" in lines
+
+
+def test_ctrl_c_stops_the_trial_even_while_a_model_call_is_stuck(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={KEY}\n", encoding="utf-8")
+    monkeypatch.setattr(try_agent, "ROOT", tmp_path)
+    monkeypatch.setattr(os, "environ", {})
+    stuck = threading.Event()
+    monkeypatch.setattr(try_agent, "run", lambda *arguments, **options: stuck.wait(30))
+    monkeypatch.setattr(sys, "argv", ["try_agent.py"])
+    threading.Timer(0.5, _thread.interrupt_main).start()
+    started = time.perf_counter()
+    assert try_agent.main() == 130
+    assert time.perf_counter() - started < 5
+    stuck.set()
+    assert capsys.readouterr().out.endswith("stopped by the user\n")
+
+
+def test_a_crash_inside_the_trial_still_reaches_the_user(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={KEY}\n", encoding="utf-8")
+    monkeypatch.setattr(try_agent, "ROOT", tmp_path)
+    monkeypatch.setattr(os, "environ", {})
+
+    def crash(*arguments, **options):
+        raise RuntimeError("worker broke")
+
+    monkeypatch.setattr(try_agent, "run", crash)
+    monkeypatch.setattr(sys, "argv", ["try_agent.py"])
+    with pytest.raises(RuntimeError, match="worker broke"):
+        try_agent.main()
