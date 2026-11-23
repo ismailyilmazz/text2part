@@ -2,6 +2,8 @@ import json
 import os
 import sys
 
+import pytest
+
 from scripts import run_server, try_agent
 from scripts.try_agent import RECIPES, golden_spec, run
 from text2part.agent.models import ModelError, ScriptedModel
@@ -90,9 +92,33 @@ def test_main_reads_the_env_file_and_never_prints_the_key(tmp_path, monkeypatch,
     monkeypatch.setattr(sys, "argv", ["try_agent.py", "--suite", "recipes", "--pause", "13"])
     assert try_agent.main() == 0
     printed = capsys.readouterr().out
-    assert KEY not in printed and "model: gemini-3.8-flash, suite: recipes, pause: 13.0 s" in printed
+    assert KEY not in printed and "model: gemini-3.8-flash (from .env), suite: recipes, pause: 13.0 s" in printed
     [(model, suite, options)] = calls
     assert (repr(model), suite, options["pause"]) == ("GeminiModel(model='gemini-3.8-flash')", "recipes", 13.0)
+
+
+OLD_KEY = "AIzaOLD-0123456789abcdefghijklmnopq"
+
+
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        (f"GEMINI_API_KEY={KEY}\nGEMINI_MODEL=gemini-3.8-flash\n", "model: gemini-3.8-flash (from .env)"),
+        (f"GEMINI_API_KEY={KEY}\n", "model: gemini-3-flash-preview (from the environment)"),
+        (f"GEMINI_API_KEY={KEY}\nGEMINI_MODEL=\n", "model: gemini-3.8-flash (default)"),
+    ],
+    ids=["env-file-wins", "environment-fills-the-gap", "empty-means-default"],
+)
+def test_the_env_file_wins_over_old_environment_variables(tmp_path, monkeypatch, capsys, lines, expected):
+    (tmp_path / ".env").write_text(lines, encoding="utf-8")
+    monkeypatch.setattr(try_agent, "ROOT", tmp_path)
+    monkeypatch.setattr(os, "environ", {"GEMINI_MODEL": "gemini-3-flash-preview", "GEMINI_API_KEY": OLD_KEY})
+    monkeypatch.setattr(try_agent, "run", lambda *arguments, **options: None)
+    monkeypatch.setattr(sys, "argv", ["try_agent.py"])
+    assert try_agent.main() == 0
+    printed = capsys.readouterr().out
+    assert expected in printed and KEY not in printed and OLD_KEY not in printed
+    assert os.environ["GEMINI_API_KEY"] == KEY
 
 
 def test_main_explains_a_missing_key(tmp_path, monkeypatch, capsys):

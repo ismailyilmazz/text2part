@@ -321,9 +321,17 @@ def run(
     return trial
 
 
-def main() -> int:
-    from dotenv import load_dotenv
+def load_settings(path: Path) -> str:
+    from dotenv import dotenv_values, load_dotenv
 
+    in_file = bool(dotenv_values(path).get("GEMINI_MODEL"))
+    load_dotenv(path, override=True)
+    if in_file:
+        return "from .env"
+    return "from the environment" if os.environ.get("GEMINI_MODEL") else "default"
+
+
+def main() -> int:
     from text2part.agent.gemini import from_env
 
     parser = argparse.ArgumentParser(description="Run the text2part agent against Gemini and report what happened.")
@@ -331,14 +339,14 @@ def main() -> int:
     parser.add_argument("--pause", type=float, default=0.0, help="seconds to wait between model calls")
     parser.add_argument("--verbose", action="store_true", help="print the spec and program of parts that failed")
     args = parser.parse_args()
-    load_dotenv(ROOT / ".env")
+    source = load_settings(ROOT / ".env")
     try:
         model = from_env(os.environ)
     except ModelError as failure:
         print(failure.message)
         return 2
     print("text2part agent trial")
-    print(f"model: {model.model}, suite: {args.suite}, pause: {args.pause} s")
+    print(f"model: {model.model} ({source}), suite: {args.suite}, pause: {args.pause} s")
     print(f"python {platform.python_version()} on {platform.system()}, {datetime.now(UTC):%Y-%m-%d %H:%M} UTC")
     run(model, args.suite, print, pause=args.pause, verbose=args.verbose)
     return 0
