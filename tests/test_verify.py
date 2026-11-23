@@ -9,8 +9,9 @@ from OCP.TopoDS import TopoDS, TopoDS_Shape
 
 from scripts.calibrate_verify import alternate_source
 from text2part.core import verify as verify_module
-from text2part.core.builder import build_reference, rcq_source
+from text2part.core.builder import build_reference
 from text2part.core.measure import measure
+from text2part.core.source import rcq_source
 from text2part.core.spec import Spec, check_proposal
 from text2part.core.status import FAIL, PASS, UNSUPPORTED, UNVERIFIED, VERIFIED
 from text2part.core.verify import Check, compare, verify

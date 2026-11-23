@@ -8,3 +8,4 @@ dist/
 .env
 *.step
 *.stl
+.state/

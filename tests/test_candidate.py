@@ -7,8 +7,8 @@ from pathlib import Path
 import cadquery as cq
 import pytest
 
-from text2part.core.builder import rcq_source
 from text2part.core.candidate import check_candidate
+from text2part.core.source import rcq_source
 from text2part.core.spec import check_proposal
 from text2part.core.status import ERROR, FAIL, UNSUPPORTED, VERIFIED
 from text2part.rcq import executor

@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from test_builder import BOUNDARY, assert_matches_spec
 
-from text2part.core.builder import BuildError, build_reference, rcq_source
+from text2part.core.builder import BuildError, build_reference
+from text2part.core.source import rcq_source
 from text2part.core.spec import Spec, check_proposal, nominal_volume
 from text2part.rcq.compiler import compile_source
 from text2part.rcq.executor import Limits, run_program

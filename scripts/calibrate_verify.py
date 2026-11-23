@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from scripts.stress_builder import crowded_spec
-from text2part.core.builder import rcq_source
+from text2part.core.source import rcq_source
 from text2part.core.spec import Spec, check_proposal, expand_holes
 from text2part.core.verify import DIFFERENCE_LIMIT, IDENTITY_LIMIT, VERIFIED, verify
 from text2part.rcq.compiler import compile_source

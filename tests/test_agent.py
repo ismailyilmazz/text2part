@@ -1,6 +1,8 @@
 import base64
 import json
 import socket
+import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -10,11 +12,12 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from scripts.check_space_api import call_endpoint
+from text2part.agent import prompts
 from text2part.agent.graph import Agent, apply_effects, build_graph
 from text2part.agent.models import ModelError, ScriptedModel
 from text2part.agent.parsing import extract_code, extract_json
 from text2part.agent.service import Service
-from text2part.core.builder import rcq_source
+from text2part.core.source import rcq_source
 from text2part.core.spec import check_proposal
 from text2part.rcq.executor import Execution
 from text2part.rcq.ir import RcqError
@@ -533,3 +536,74 @@ def test_http_api_through_gradio(tmp_path):
         assert response["result"]["outcome"] == "CANCELLED"
     finally:
         app.close()
+
+
+def many_groups(count: int) -> dict:
+    holes = [
+        {
+            "diameter": 2 + index * 0.01,
+            "depth": "through",
+            "placement": {"kind": "explicit", "centers": [[-900 + (index % 19) * 95, -900 + (index // 19) * 95]]},
+        }
+        for index in range(count)
+    ]
+    return {**SPEC, "body": {"length": 1900, "width": 1900, "height": 5}, "holes": holes}
+
+
+def test_a_part_too_large_for_one_program_is_reported_before_approval():
+    service, model, _ = make({"SPEC": [json.dumps({"spec": many_groups(190)})]})
+    response = start(service, new_id())
+    result = response["result"]
+    assert (response["phase"], result["outcome"]) == ("done", "UNSUPPORTED")
+    [issue] = result["issues"]
+    assert "too many separate features" in issue and "16384" in issue
+    assert model.count() == 1
+    smaller, _, _ = make({"SPEC": [json.dumps({"spec": many_groups(100)})]})
+    assert start(smaller, new_id())["spec_status"] == "VALID"
+
+
+def test_fastener_question_takes_its_options_from_iso_273():
+    question = {"id": "m6_fit", "text": "Which fit?", "fastener": {"size": "M6", "paths": ["holes.0.diameter"]}}
+    service, model, _ = make({"SPEC": [json.dumps({"spec": SPEC, "questions": [question]})]})
+    request_id = new_id()
+    response = start(service, request_id)
+    assert response["spec_status"] == "NEEDS_ANSWER"
+    assert response["questions"][0]["options"] == [
+        "Fine clearance, 6.4 mm (ISO 273)",
+        "Medium clearance, 6.6 mm (ISO 273)",
+        "Coarse clearance, 7.0 mm (ISO 273)",
+    ]
+    answered = act(service, request_id, "answer", question_id="m6_fit", option=2)
+    assert (answered["spec_status"], answered["spec"]["holes"][0]["diameter"]) == ("VALID", 7.0)
+    assert model.count() == 1
+
+
+def test_quota_errors_tell_the_client_how_long_to_wait():
+    service, _, _ = make({"SPEC": [ModelError("quota_exceeded", "Gemini rate limit reached.", 33)]})
+    response = start(service, new_id())
+    assert response["error"] == {"code": "quota_exceeded", "message": "Gemini rate limit reached.", "retry_after": 33}
+
+
+def test_the_server_side_never_loads_cadquery():
+    script = (
+        "import json, sys\n"
+        "from text2part.server import create_app\n"
+        "from text2part.agent.graph import size_checked\n"
+        "from text2part.agent import prompts\n"
+        "from text2part.core.spec import check_proposal\n"
+        f"size_checked(check_proposal({{'spec': {json.dumps(SPEC)}}}))\n"
+        "assert 'cadquery' not in sys.modules and 'OCP' not in sys.modules\n"
+    )
+    completed = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_prompt_examples_are_valid_and_not_golden_parts():
+    assert check_proposal(prompts.SPEC_EXAMPLE).status == "VALID"
+    assert check_proposal({"spec": prompts.CODE_EXAMPLE}).status == "VALID"
+    examples = (check_proposal(prompts.SPEC_EXAMPLE).spec, check_proposal({"spec": prompts.CODE_EXAMPLE}).spec)
+    for path in sorted(GOLDEN.glob("P*.json")):
+        golden = check_proposal(json.loads(path.read_text(encoding="utf-8"))["proposal"]).spec
+        assert golden not in examples
+    assert "M6 6.4/6.6/7.0" in prompts.SPEC_RULES
+    assert rcq_source(examples[1]) in prompts.CODE_RULES

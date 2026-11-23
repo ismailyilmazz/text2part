@@ -1,0 +1,127 @@
+import json
+import os
+import sys
+
+from scripts import run_server, try_agent
+from scripts.try_agent import RECIPES, golden_spec, run
+from text2part.agent.models import ModelError, ScriptedModel
+from text2part.core.source import rcq_source
+from text2part.core.spec import check_proposal
+from text2part.rcq.executor import Execution
+
+KEY = "AIzaSECRET-0123456789abcdefghijkl"
+VERIFIED = Execution(ok=True, report={"status": "VERIFIED", "code": "", "checks": []}, step=b"ISO-10303-21;")
+
+
+def coder(prompt: str) -> str:
+    spec = json.loads(prompt.rsplit("Specification:\n", 1)[1])
+    return "```python\n" + rcq_source(check_proposal({"spec": spec}).spec) + "```"
+
+
+def executor(program: object, spec: object) -> Execution:
+    return VERIFIED
+
+
+def changed(name: str, **parts) -> dict:
+    spec = golden_spec(name)
+    if "diameter" in parts:
+        spec["holes"] = [{**spec["holes"][0], "diameter": parts["diameter"]}]
+    if "height" in parts:
+        spec["body"] = {**spec["body"], "height": parts["height"]}
+    return spec
+
+
+def scenario_replies(first_spec_reply: object = None) -> dict:
+    m6 = {
+        **golden_spec("P1"),
+        "holes": [{**golden_spec("P1")["holes"][0], "diameter": 6, "placement": {"kind": "corners", "inset": 8}}],
+    }
+    question = {"id": "m6_fit", "text": "Which fit?", "fastener": {"size": "M6", "paths": ["holes.0.diameter"]}}
+    spec_replies = [
+        json.dumps({"spec": golden_spec("P3")}),
+        json.dumps({"spec": golden_spec("P2")}),
+        json.dumps({"spec": m6, "questions": [question]}),
+        json.dumps({"spec": None, "unsupported": [{"feature": "thread", "detail": "M5 tapped hole"}]}),
+    ]
+    if first_spec_reply is not None:
+        spec_replies.insert(0, first_spec_reply)
+    edits = [changed("P3", diameter=6), changed("P3", diameter=4), changed("P3", height=10)]
+    return {"SPEC": spec_replies, "EDIT": [json.dumps({"spec": item}) for item in edits], "CODE": [coder] * 5}
+
+
+def test_all_scenarios_behave_as_designed_with_a_perfect_model():
+    lines = []
+    trial = run(ScriptedModel(scenario_replies()), "scenarios", lines.append, executor=executor)
+    assert [name for name, passed in trial.checks if not passed] == []
+    assert len(trial.checks) == 13 and len(trial.recorder.calls) == 12
+    assert "  outcomes: VERIFIED 5, CANCELLED 1, UNSUPPORTED 1" in lines
+    assert "  checks: 13 of 13 as expected" in lines
+
+
+def test_a_quota_error_waits_and_sends_the_same_request_again():
+    waits = []
+    quota = ModelError("quota_exceeded", "Gemini rate limit reached.", 7)
+    lines = []
+    trial = run(
+        ScriptedModel(scenario_replies(quota)), "scenarios", lines.append, executor=executor, sleep=waits.append
+    )
+    assert waits == [7]
+    assert "    quota reached; waiting 7 s and sending the same request again" in lines
+    assert [name for name, passed in trial.checks if not passed] == []
+    assert any(line.startswith("  model errors: quota_exceeded") for line in lines)
+
+
+def test_recipes_compare_against_the_golden_specs():
+    replies = {"SPEC": [json.dumps({"spec": golden_spec(name)}) for name in RECIPES], "CODE": [coder] * len(RECIPES)}
+    replies["SPEC"][1] = json.dumps({"spec": changed("P2", height=4)})
+    lines = []
+    trial = run(ScriptedModel(replies), "recipes", lines.append, executor=executor, pause=5.0, sleep=lambda _: None)
+    failed = [name for name, passed in trial.checks if not passed]
+    assert failed == ["P2 spec matches the golden spec"]
+    assert "  outcomes: VERIFIED 8" in lines
+
+
+def test_main_reads_the_env_file_and_never_prints_the_key(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={KEY}\nGEMINI_MODEL=gemini-3.8-flash\n", encoding="utf-8")
+    monkeypatch.setattr(try_agent, "ROOT", tmp_path)
+    monkeypatch.setattr(os, "environ", {})
+    calls = []
+    monkeypatch.setattr(try_agent, "run", lambda model, suite, out, **options: calls.append((model, suite, options)))
+    monkeypatch.setattr(sys, "argv", ["try_agent.py", "--suite", "recipes", "--pause", "13"])
+    assert try_agent.main() == 0
+    printed = capsys.readouterr().out
+    assert KEY not in printed and "model: gemini-3.8-flash, suite: recipes, pause: 13.0 s" in printed
+    [(model, suite, options)] = calls
+    assert (repr(model), suite, options["pause"]) == ("GeminiModel(model='gemini-3.8-flash')", "recipes", 13.0)
+
+
+def test_main_explains_a_missing_key(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(try_agent, "ROOT", tmp_path)
+    monkeypatch.setattr(os, "environ", {})
+    monkeypatch.setattr(sys, "argv", ["try_agent.py"])
+    assert try_agent.main() == 2
+    assert capsys.readouterr().out == "GEMINI_API_KEY is missing or malformed.\n"
+
+
+class FakeApp:
+    def __init__(self):
+        self.launched = None
+
+    def launch(self, **options):
+        self.launched = options
+
+
+def test_the_local_server_listens_only_on_this_computer(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={KEY}\n", encoding="utf-8")
+    monkeypatch.setattr(run_server, "ROOT", tmp_path)
+    monkeypatch.setattr(run_server, "DATABASE", tmp_path / ".state" / "agent.sqlite")
+    monkeypatch.setattr(os, "environ", {})
+    app = FakeApp()
+    monkeypatch.setattr(run_server, "create_app", lambda service: app)
+    monkeypatch.setattr(sys, "argv", ["run_server.py", "--port", "7870"])
+    assert run_server.main() == 0
+    assert app.launched == {"server_name": "127.0.0.1", "server_port": 7870, "share": False}
+    assert (tmp_path / ".state").is_dir() and KEY not in capsys.readouterr().out
+    monkeypatch.setattr(run_server, "ROOT", tmp_path / "empty")
+    monkeypatch.setattr(os, "environ", {})
+    assert run_server.main() == 2

@@ -62,6 +62,13 @@ class AuditLog:
 
 AUDIT_LOG = AuditLog()
 sys.addaudithook(AUDIT_LOG.hook)
+MAX_TEST_ID = 30000
+
+
+def pytest_collection_modifyitems(items):
+    long = [item.nodeid[:120] for item in items if len(item.nodeid) > MAX_TEST_ID]
+    if long:
+        raise pytest.UsageError(f"test ids over {MAX_TEST_ID} characters break pytest on Windows: {long}")
 
 
 @pytest.fixture

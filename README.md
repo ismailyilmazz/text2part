@@ -14,6 +14,15 @@ pip install -e ".[dev,server]"
 
 On Linux and macOS activate the environment with `source .venv/bin/activate`.
 
+Copy `.env.example` to `.env` and fill in `GEMINI_API_KEY` (and `HF_TOKEN` for the Space check). `.env` is never committed.
+
+## Local backend
+
+```bash
+python scripts/run_server.py
+python scripts/try_agent.py --suite scenarios
+```
+
 ## Checks
 
 ```bash

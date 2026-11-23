@@ -24,11 +24,14 @@ class BadRequest(Exception):
     pass
 
 
-def error(code: str, message: str, request_id: object = None) -> dict:
+def error(code: str, message: str, request_id: object = None, retry_after: int | None = None) -> dict:
+    details = {"code": code, "message": message}
+    if retry_after is not None:
+        details["retry_after"] = retry_after
     return {
         "request_id": request_id if isinstance(request_id, str) else None,
         "phase": "error",
-        "error": {"code": code, "message": message},
+        "error": details,
     }
 
 
@@ -197,7 +200,7 @@ class Service:
             with self.locks.hold(request_id):
                 return work()
         except ModelError as failure:
-            return error(failure.code, failure.message, request_id)
+            return error(failure.code, failure.message, request_id, failure.retry_after)
         except Exception:
             traceback.print_exc()
             return error("internal_error", "The server failed while handling this request; send it again.", request_id)

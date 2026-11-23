@@ -7,10 +7,12 @@ from langgraph.types import interrupt
 from text2part.agent import prompts
 from text2part.agent.parsing import extract_code, extract_json
 from text2part.core.feedback import error_message, repair_message
-from text2part.core.spec import Issue, Spec, SpecReport, check_proposal
+from text2part.core.source import rcq_source
+from text2part.core.spec import Issue, Spec, SpecReport, check_proposal, unsupported
 from text2part.core.status import ERROR, FAIL, UNSUPPORTED, UNVERIFIED, VERIFIED
 from text2part.rcq.compiler import compile_source
 from text2part.rcq.executor import Limits, run_program
+from text2part.rcq.grammar import MAX_SOURCE_BYTES
 from text2part.rcq.ir import RcqError
 
 MAX_REPAIRS = 3
@@ -77,6 +79,21 @@ def apply_effects(spec: dict, question: dict, option: int) -> dict:
     for effect in effects:
         set_path(patched, effect["path"], effect["value"])
     return patched
+
+
+def size_checked(report: SpecReport) -> SpecReport:
+    if report.spec is None or report.status not in ("VALID", "NEEDS_ANSWER"):
+        return report
+    size = len(rcq_source(report.spec).encode("utf-8"))
+    if size <= MAX_SOURCE_BYTES:
+        return report
+    issue = unsupported(
+        "U_SIZE",
+        "spec",
+        f"The part has too many separate features: its program would need {size} bytes and the limit is "
+        f"{MAX_SOURCE_BYTES}. Use fewer hole sizes or regular patterns.",
+    )
+    return report.model_copy(update={"status": "UNSUPPORTED", "issues": (*report.issues, issue)})
 
 
 def attempt_signature(attempt: dict) -> tuple:
@@ -150,7 +167,7 @@ class Agent:
             )
             report = SpecReport(status="INVALID", issues=(issue,))
         else:
-            report = check_proposal(proposal)
+            report = size_checked(check_proposal(proposal))
         retries = state.get("spec_retries", 0)
         if report.status == "INVALID" and state.get("source") == "model":
             retries += 1

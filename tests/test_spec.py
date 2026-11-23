@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from text2part.core.spec import (
+    ISO_273,
     MAX_ISSUES,
     MIN_WALL,
     Spec,
@@ -287,3 +288,68 @@ def test_models_are_immutable():
 )
 def test_rounded_rect_distance(point, radius, expected):
     assert math.isclose(rounded_rect_distance(*point, 30, 20, radius), expected, abs_tol=1e-12)
+
+
+def fastener_question(**extra):
+    question = {"id": "m6_fit", "text": "Which fit?", "fastener": {"size": "M6", "paths": ["holes.0.diameter"]}}
+    return {"spec": plate(holes=[through(6, [0, 0])]), "questions": [{**question, **extra}]}
+
+
+def test_every_iso_273_row_is_ordered_and_wider_than_its_bolt():
+    for size, values in ISO_273.items():
+        nominal = float(size[1:])
+        assert nominal < values[0] < values[1] < values[2], size
+
+
+def test_fastener_questions_get_three_options_with_effects_on_every_path():
+    paths = ["holes.0.diameter", "holes.1.diameter"]
+    proposal = fastener_question(fastener={"size": "M3", "paths": paths})
+    proposal["spec"] = plate(holes=[through(3, [0, 0]), through(3, [10, 0])])
+    report = check_proposal(proposal)
+    [question] = report.questions
+    assert report.status == "NEEDS_ANSWER" and len(question.options) == 3
+    assert [(effect.option, effect.path, effect.value) for effect in question.effects] == [
+        (0, "holes.0.diameter", 3.2),
+        (0, "holes.1.diameter", 3.2),
+        (1, "holes.0.diameter", 3.4),
+        (1, "holes.1.diameter", 3.4),
+        (2, "holes.0.diameter", 3.6),
+        (2, "holes.1.diameter", 3.6),
+    ]
+    again = check_proposal(json.loads(report.model_dump_json(include={"spec", "questions"})))
+    assert again.questions == report.questions
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"options": ["Close fit"]},
+        {"effects": [{"option": 0, "path": "holes.0.diameter", "value": 6.0}]},
+        {"fastener": {"size": "M7", "paths": ["holes.0.diameter"]}},
+        {"fastener": {"size": "M6", "paths": []}},
+        {"fastener": {"size": "M6", "paths": ["holes.0.diameter"] * 5}},
+        {"fastener": {"size": "M6", "paths": ["Holes.0"]}},
+        {"fastener": {"size": "M6"}},
+        {"fastener": "M6"},
+    ],
+)
+def test_bad_fastener_questions_are_invalid(extra):
+    report = check_proposal(fastener_question(**extra))
+    assert report.status == "INVALID" and set(codes(report)) == {"SCHEMA"}
+
+
+@pytest.mark.parametrize(
+    "fastener, extra",
+    [
+        ({"size": ["M6"], "paths": ["holes.0.diameter"]}, {}),
+        ({"size": {"M6": 1}, "paths": ["holes.0.diameter"]}, {}),
+        ({"size": "M6", "paths": "holes.0.diameter"}, {}),
+        ({"size": "M6", "paths": [1]}, {}),
+        ({"size": "M6", "paths": ["holes.0.diameter"]}, {"options": 5}),
+        ({"size": "M6", "paths": ["holes.0.diameter"]}, {"effects": "x"}),
+        ({"size": "M6", "paths": ["holes.0.diameter"]}, {"effects": [1, None]}),
+    ],
+)
+def test_odd_fastener_shapes_are_invalid_not_errors(fastener, extra):
+    report = check_proposal(fastener_question(fastener=fastener, **extra))
+    assert report.status == "INVALID"

@@ -22,6 +22,20 @@ NonNegative = Annotated[float, Field(strict=True, ge=0, le=MAX_SIZE)]
 Coordinate = Annotated[float, Field(strict=True, ge=-MAX_SIZE, le=MAX_SIZE)]
 Count = Annotated[int, Field(strict=True, ge=1, le=MAX_HOLES)]
 Point = tuple[Coordinate, Coordinate]
+EffectPath = Annotated[str, Field(max_length=80, pattern=r"^[a-z_]+(\.([a-z_]+|[0-9]+))*$")]
+ISO_273 = {
+    "M1.6": (1.7, 1.8, 2.0),
+    "M2": (2.2, 2.4, 2.6),
+    "M2.5": (2.7, 2.9, 3.1),
+    "M3": (3.2, 3.4, 3.6),
+    "M4": (4.3, 4.5, 4.8),
+    "M5": (5.3, 5.5, 5.8),
+    "M6": (6.4, 6.6, 7.0),
+    "M8": (8.4, 9.0, 10.0),
+    "M10": (10.5, 11.0, 12.0),
+    "M12": (13.0, 13.5, 14.5),
+}
+FITS = ("fine", "medium", "coarse")
 
 
 class Model(BaseModel):
@@ -104,8 +118,20 @@ class UnsupportedFeature(Model):
 
 class Effect(Model):
     option: Annotated[int, Field(strict=True, ge=0, le=5)]
-    path: Annotated[str, Field(max_length=80, pattern=r"^[a-z_]+(\.([a-z_]+|[0-9]+))*$")]
+    path: EffectPath
     value: Coordinate | Literal["through"]
+
+
+class Fastener(Model):
+    size: Literal["M1.6", "M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10", "M12"]
+    paths: Annotated[tuple[EffectPath, ...], Field(min_length=1, max_length=4)]
+
+
+def fastener_choices(size: str, paths: list) -> tuple[list, list]:
+    values = ISO_273[size]
+    options = [f"{fit.capitalize()} clearance, {value:.1f} mm (ISO 273)" for fit, value in zip(FITS, values)]
+    effects = [{"option": index, "path": path, "value": value} for index, value in enumerate(values) for path in paths]
+    return options, effects
 
 
 class Question(Model):
@@ -113,6 +139,29 @@ class Question(Model):
     text: Annotated[str, Field(min_length=1, max_length=300)]
     options: Annotated[tuple[Annotated[str, Field(min_length=1, max_length=120)], ...], Field(max_length=6)] = ()
     effects: Annotated[tuple[Effect, ...], Field(max_length=12)] = ()
+    fastener: Fastener | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def fastener_options(cls, data: object) -> object:
+        if not isinstance(data, dict) or not isinstance(data.get("fastener"), dict):
+            return data
+        size, paths = data["fastener"].get("size"), data["fastener"].get("paths")
+        if not isinstance(size, str) or size not in ISO_273 or not isinstance(paths, list | tuple):
+            return data
+        if not all(isinstance(path, str) for path in paths):
+            return data
+        options, effects = fastener_choices(size, list(paths))
+        given_options, given_effects = data.get("options") or [], data.get("effects") or []
+        if not isinstance(given_options, list | tuple) or not isinstance(given_effects, list | tuple):
+            raise ValueError("options and effects must be lists")
+        given_options = list(given_options)
+        given_effects = [dict(item) if isinstance(item, dict) else item for item in given_effects]
+        if (given_options or given_effects) and (given_options, given_effects) != (options, effects):
+            raise ValueError(
+                "a fastener question takes its options from the ISO 273 table; leave options and effects out"
+            )
+        return {**data, "options": options, "effects": effects}
 
     @model_validator(mode="after")
     def effects_match_options(self) -> "Question":
