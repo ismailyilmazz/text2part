@@ -8,7 +8,7 @@ import time
 import pytest
 
 from scripts import run_server, try_agent
-from scripts.try_agent import RECIPES, golden_spec, run
+from scripts.try_agent import RECIPES, golden_spec, run, same_part
 from text2part.agent.models import ModelError, ScriptedModel
 from text2part.core.source import rcq_source
 from text2part.core.spec import check_proposal
@@ -82,7 +82,7 @@ def test_recipes_compare_against_the_golden_specs():
     lines = []
     trial = run(ScriptedModel(replies), "recipes", lines.append, executor=executor, pause=5.0, sleep=lambda _: None)
     failed = [name for name, passed in trial.checks if not passed]
-    assert failed == ["P2 spec matches the golden spec"]
+    assert failed == ["P2 describes the same part as the golden spec"]
     assert "  outcomes: VERIFIED 8" in lines
 
 
@@ -178,8 +178,8 @@ def test_a_model_that_stays_busy_is_reported_as_not_measured():
     replies = recipe_replies(busy, busy, busy, busy)
     trial = run(ScriptedModel(replies), "recipes", lines.append, executor=executor, sleep=waits.append)
     assert waits == [30, 60, 120]
-    assert "    check: P1 spec matches the golden spec: not measured (model_unavailable)" in lines
-    assert trial.skipped == ["P1 spec matches the golden spec"] and len(trial.checks) == len(RECIPES) - 1
+    assert "    check: P1 describes the same part as the golden spec: not measured (model_unavailable)" in lines
+    assert trial.skipped == ["P1 describes the same part as the golden spec"] and len(trial.checks) == len(RECIPES) - 1
     assert "  not measured because of model errors: 1" in lines
 
 
@@ -210,3 +210,55 @@ def test_a_crash_inside_the_trial_still_reaches_the_user(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["try_agent.py"])
     with pytest.raises(RuntimeError, match="worker broke"):
         try_agent.main()
+
+
+def p7_variant(placement: dict | None = None, **changes) -> dict:
+    spec = golden_spec("P7")
+    hole = spec["holes"][0]
+    if placement is not None:
+        hole["placement"] = placement
+    hole.update(changes)
+    return spec
+
+
+def test_the_same_part_written_another_way_still_matches():
+    centers = [[-44, 0], [-22, 0], [0, 0], [22, 0], [44, 0]]
+    single_row = {"kind": "grid", "nx": 5, "ny": 1, "pitch_x": 22, "pitch_y": 1}
+    assert same_part(p7_variant({"kind": "explicit", "centers": centers}), golden_spec("P7"))
+    assert same_part(p7_variant(single_row), golden_spec("P7"))
+    assert not same_part(p7_variant(diameter=5), golden_spec("P7"))
+    assert not same_part(p7_variant({"kind": "explicit", "centers": centers[:4]}), golden_spec("P7"))
+    assert not same_part({"schema_version": "1.0"}, golden_spec("P7")) and not same_part(None, golden_spec("P7"))
+
+
+def test_a_different_part_shows_both_specs():
+    replies = recipe_replies()
+    replies["SPEC"] = [json.dumps({"spec": p7_variant(diameter=5)})]
+    lines = []
+    run(ScriptedModel(replies), "recipes", lines.append, executor=executor, only=["P7"])
+    assert "    check: P7 describes the same part as the golden spec: DIFFERENT" in lines
+    assert any(line.startswith("      model:  ") and '"diameter": 5' in line for line in lines)
+    assert any(line.startswith("      golden: ") and '"diameter": 4' in line for line in lines)
+
+
+def test_a_used_up_daily_quota_stops_the_trial_instead_of_waiting():
+    waits, lines = [], []
+    spent = ModelError(
+        "quota_exceeded", "Gemini rate limit or daily quota reached (HTTP 429). Try again in 3600 seconds.", 3600
+    )
+    trial = run(ScriptedModel(recipe_replies(spent)), "recipes", lines.append, executor=executor, sleep=waits.append)
+    assert waits == [] and trial.checks == [] and len(trial.recorder.calls) == 1
+    assert "stopped early: the daily quota is used up; try again after the quota resets" in lines
+
+
+def test_only_runs_the_chosen_recipes(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={KEY}\n", encoding="utf-8")
+    monkeypatch.setattr(try_agent, "ROOT", tmp_path)
+    monkeypatch.setattr(os, "environ", {})
+    calls = []
+    monkeypatch.setattr(try_agent, "run", lambda model, suite, out, **options: calls.append(options["only"]))
+    monkeypatch.setattr(sys, "argv", ["try_agent.py", "--suite", "recipes", "--only", "P7"])
+    assert try_agent.main() == 0 and calls == [["P7"]]
+    lines = []
+    trial = run(ScriptedModel(recipe_replies()), "recipes", lines.append, executor=executor, only=["P3"])
+    assert [name for name, _ in trial.checks] == ["P3 describes the same part as the golden spec"]

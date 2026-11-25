@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from text2part.agent.models import ModelError
-from text2part.core.spec import check_proposal
+from text2part.core.spec import check_proposal, expand_holes
 from text2part.server import build_service
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,10 +45,32 @@ def golden_spec(name: str) -> dict:
     return json.loads((GOLDEN / f"{name}.json").read_text(encoding="utf-8"))["proposal"]["spec"]
 
 
-def same_spec(first: object, second: object) -> bool:
-    if not isinstance(first, dict) or not isinstance(second, dict):
-        return False
-    return check_proposal({"spec": first}).spec == check_proposal({"spec": second}).spec
+def rounded(*values: float | None) -> tuple:
+    return tuple(None if value is None else round(value, 6) for value in values)
+
+
+def geometry(spec: object) -> tuple | None:
+    if not isinstance(spec, dict):
+        return None
+    part = check_proposal({"spec": spec}).spec
+    if part is None:
+        return None
+    body = (part.family, *rounded(part.body.length, part.body.width, part.body.height, part.corner_radius))
+    holes = sorted(rounded(hole.x, hole.y, hole.diameter, hole.depth) for hole in expand_holes(part))
+    pockets = sorted(
+        rounded(*pocket.center, pocket.length, pocket.width, pocket.depth, pocket.corner_radius)
+        for pocket in part.pockets
+    )
+    return body, part.manufacturing_tolerance, tuple(holes), tuple(pockets)
+
+
+def same_part(first: object, second: object) -> bool:
+    found = geometry(first)
+    return found is not None and found == geometry(second)
+
+
+class QuotaSpent(Exception):
+    pass
 
 
 class Recorder:
@@ -132,6 +154,9 @@ class Trial:
             code = failure.get("code")
             if code not in ("quota_exceeded", *BUSY) or waited == MAX_WAITS:
                 break
+            if code == "quota_exceeded" and (failure.get("retry_after") or 0) > MAX_WAIT_SECONDS:
+                self.out(f"    {failure.get('message')}")
+                raise QuotaSpent
             if code == "quota_exceeded":
                 wait = min(failure.get("retry_after") or 60, MAX_WAIT_SECONDS)
                 self.out(f"    quota reached; waiting {wait} s and sending the same request again")
@@ -279,15 +304,22 @@ def run_scenarios(trial: Trial) -> None:
         scenario(trial)
 
 
-def run_recipes(trial: Trial) -> None:
+def run_recipes(trial: Trial, only: list | None = None) -> None:
     for name, message in RECIPES.items():
+        if only and name not in only:
+            continue
         trial.out(f"recipe {name}: {message}")
         request_id = new_id()
         first, _ = trial.call("message", {"request_id": request_id, "message": message})
+        label = f"{name} describes the same part as the golden spec"
         if first.get("phase") == "error":
-            trial.skip(f"{name} spec matches the golden spec", first)
+            trial.skip(label, first)
             continue
-        trial.check(f"{name} spec matches the golden spec", same_spec(first.get("spec"), golden_spec(name)))
+        matched = same_part(first.get("spec"), golden_spec(name))
+        trial.check(label, matched)
+        if not matched:
+            trial.out("      model:  " + json.dumps(first.get("spec"), sort_keys=True))
+            trial.out("      golden: " + json.dumps(golden_spec(name), sort_keys=True))
         if first.get("spec_status") == "VALID":
             trial.call("approve", {"request_id": request_id, "action": "approve"})
 
@@ -324,16 +356,26 @@ def summary(trial: Trial, seconds: float) -> list[str]:
 
 
 def run(
-    model: object, suite: str, out: object, executor: object = None, pause: float = 0.0, sleep=time.sleep, verbose=False
+    model: object,
+    suite: str,
+    out: object,
+    executor: object = None,
+    pause: float = 0.0,
+    sleep=time.sleep,
+    verbose=False,
+    only: list | None = None,
 ) -> Trial:
     started = time.perf_counter()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         trial = Trial(model, Path(folder), out, executor, pause, sleep)
         trial.verbose = verbose
-        if suite in ("scenarios", "all"):
-            run_scenarios(trial)
-        if suite in ("recipes", "all"):
-            run_recipes(trial)
+        try:
+            if suite in ("scenarios", "all"):
+                run_scenarios(trial)
+            if suite in ("recipes", "all"):
+                run_recipes(trial, only)
+        except QuotaSpent:
+            out("stopped early: the daily quota is used up; try again after the quota resets")
     for line in summary(trial, time.perf_counter() - started):
         out(line)
     return trial
@@ -356,6 +398,7 @@ def main() -> int:
     parser.add_argument("--suite", choices=("scenarios", "recipes", "all"), default="scenarios")
     parser.add_argument("--pause", type=float, default=0.0, help="seconds to wait between model calls")
     parser.add_argument("--verbose", action="store_true", help="print the spec and program of parts that failed")
+    parser.add_argument("--only", nargs="+", choices=sorted(RECIPES), help="run only these recipes, for example P7")
     args = parser.parse_args()
     source = load_settings(ROOT / ".env")
     try:
@@ -370,7 +413,7 @@ def main() -> int:
 
     def work() -> None:
         try:
-            run(model, args.suite, print, pause=args.pause, verbose=args.verbose)
+            run(model, args.suite, print, pause=args.pause, verbose=args.verbose, only=args.only)
         except BaseException as failure:
             failures.append(failure)
 
