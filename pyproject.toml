@@ -29,7 +29,7 @@ server = [
 include = ["text2part*"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "freecad_addon/text2part"]
 testpaths = ["tests"]
 
 [tool.ruff]

@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).parent.parent / "text2part"
+ROOT = Path(__file__).parent.parent
+PACKAGE = ROOT / "text2part"
+ADDON = ROOT / "freecad_addon"
 FORBIDDEN_NAMES = {"exec", "eval", "compile", "__import__", "globals", "locals", "vars", "breakpoint", "input"}
 FORBIDDEN_MODULES = {
     "importlib",
@@ -28,7 +30,10 @@ SYS_ATTRIBUTES = {"argv", "executable", "exit", "path", "platform", "stderr", "s
 ALLOWED_MODULES = {"importlib.metadata"}
 ALLOWED_DUNDERS = {"__init__", "__name__", "__version__", "__file__"}
 REFLECTION = {"getattr", "setattr", "delattr", "hasattr"}
-FILES = sorted(PACKAGE.rglob("*.py"))
+ADDON_FILES = sorted(path for path in ADDON.rglob("*") if path.is_file() and path.suffix != ".pyc")
+ADDON_SUFFIXES = {".py", ".FCMacro", ".xml", ".svg", ".png", ".md"}
+ADDON_MODULES = {"subprocess", "os", "shutil", "multiprocessing", "pty", "signal"}
+FILES = sorted(PACKAGE.rglob("*.py")) + [path for path in ADDON_FILES if path.suffix in (".py", ".FCMacro")]
 GRAPH_FILE = "agent/graph.py"
 
 
@@ -84,15 +89,42 @@ def problems(tree, graph_file=False):
 
 
 def test_the_package_has_files_to_scan():
-    names = {path.relative_to(PACKAGE).as_posix() for path in FILES}
-    assert {"rcq/compiler.py", "rcq/executor.py", "rcq/worker.py", "rcq/grammar.py", "rcq/ir.py"} <= names
+    names = {path.relative_to(ROOT).as_posix() for path in FILES}
+    assert {f"text2part/rcq/{name}.py" for name in ("compiler", "executor", "worker", "grammar", "ir")} <= names
+    assert {f"freecad_addon/text2part/t2p/{name}.py" for name in ("client", "session", "texts")} <= names
+
+
+def test_the_addon_holds_only_known_kinds_of_files():
+    assert {path.suffix for path in ADDON_FILES} <= ADDON_SUFFIXES
+
+
+def addon_problems(tree):
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.extend(item.name for item in node.names if item.name.split(".")[0] in ADDON_MODULES)
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in ADDON_MODULES:
+            found.append(node.module)
+    return found
+
+
+def test_the_addon_does_not_start_processes():
+    found = {}
+    for path in FILES:
+        if ADDON in path.parents:
+            issues = addon_problems(ast.parse(path.read_text(encoding="utf-8")))
+            if issues:
+                found[path.relative_to(ROOT).as_posix()] = issues
+    assert found == {}
+    for sample in ("import subprocess", "import os.path", "from os import system", "from shutil import rmtree"):
+        assert addon_problems(ast.parse(sample)), sample
 
 
 def test_package_source_has_no_dynamic_execution():
     found = {}
     for path in FILES:
-        name = path.relative_to(PACKAGE).as_posix()
-        issues = problems(ast.parse(path.read_text(encoding="utf-8")), graph_file=name == GRAPH_FILE)
+        name = path.relative_to(ROOT).as_posix()
+        issues = problems(ast.parse(path.read_text(encoding="utf-8")), graph_file=name == f"text2part/{GRAPH_FILE}")
         if issues:
             found[name] = issues
     assert found == {}
