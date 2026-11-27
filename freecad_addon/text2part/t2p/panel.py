@@ -16,6 +16,7 @@ SERVER_LABELS = {"space": "Hugging Face Space", "local": "This computer (127.0.0
 NO_QUESTION = "No open question."
 CURRENT = "This is the current part. Edit it and press 'Send edits' for a new revision, or describe a change below."
 NO_PART = "No part yet. Describe one below, or paste a specification and press 'Send edits'."
+SPEC_LINES = 8
 PANELS = {}
 
 
@@ -56,7 +57,14 @@ def fixed_font() -> QtGui.QFont:
     return QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont)
 
 
+def lines_high(box: QtWidgets.QPlainTextEdit, lines: int) -> int:
+    margin = int(box.document().documentMargin() * 2) + box.frameWidth() * 2
+    return box.fontMetrics().lineSpacing() * lines + margin
+
+
 class Panel(QtWidgets.QWidget):
+    poked = QtCore.Signal()
+
     def __init__(self, document: object, settings: object, parent: object = None, call: object = None):
         super().__init__(parent)
         self.setMinimumWidth(320)
@@ -65,8 +73,11 @@ class Panel(QtWidgets.QWidget):
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self.tick)
+        self.queued = False
+        self.poked.connect(self.refresh, QtCore.Qt.ConnectionType.QueuedConnection)
         self.build()
         self.controller = Controller(Session(), self, document, self.bridge.run, settings, call=call)
+        document.watch(self.poke)
         chosen = self.controller.server()
         self.server_box.setCurrentIndex(SERVER_ORDER.index(chosen))
         self.connect_signals()
@@ -82,13 +93,16 @@ class Panel(QtWidgets.QWidget):
         row.addWidget(self.server_box, 1)
         layout.addLayout(row)
 
+        top = QtWidgets.QWidget()
+        upper = QtWidgets.QVBoxLayout(top)
+        upper.setContentsMargins(0, 0, 0, 0)
         self.log = QtWidgets.QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(1000)
-        self.log.setMinimumHeight(140)
-        layout.addWidget(self.log, 3)
+        self.log.setMinimumHeight(80)
+        upper.addWidget(self.log, 1)
         self.status = plain_label("Ready.")
-        layout.addWidget(self.status)
+        upper.addWidget(self.status)
 
         group = QtWidgets.QGroupBox("Specification")
         card = QtWidgets.QVBoxLayout(group)
@@ -96,6 +110,7 @@ class Panel(QtWidgets.QWidget):
         card.addWidget(self.spec_status)
         self.spec_box = QtWidgets.QPlainTextEdit()
         self.spec_box.setFont(fixed_font())
+        self.spec_box.setMinimumHeight(lines_high(self.spec_box, SPEC_LINES))
         card.addWidget(self.spec_box, 1)
         self.question = plain_label(NO_QUESTION)
         card.addWidget(self.question)
@@ -112,7 +127,13 @@ class Panel(QtWidgets.QWidget):
         for index, button in enumerate((self.approve_button, self.edit_button, self.answer_button, self.cancel_button)):
             buttons.addWidget(button, index // 2, index % 2)
         card.addLayout(buttons)
-        layout.addWidget(group, 2)
+        self.splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.addWidget(top)
+        self.splitter.addWidget(group)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 2)
+        layout.addWidget(self.splitter, 1)
 
         tools = QtWidgets.QHBoxLayout()
         self.again_button = QtWidgets.QPushButton("Try again")
@@ -133,6 +154,7 @@ class Panel(QtWidgets.QWidget):
         bottom.addStretch(1)
         bottom.addWidget(self.send_button)
         layout.addLayout(bottom)
+        self.show_question(None)
 
     def connect_signals(self) -> None:
         self.server_box.currentIndexChanged.connect(self.server_changed)
@@ -181,6 +203,21 @@ class Panel(QtWidgets.QWidget):
         elif "resend" in view.actions:
             self.show_question(None)
 
+    def poke(self) -> None:
+        if not self.queued:
+            self.queued = True
+            self.poked.emit()
+
+    def refresh(self) -> None:
+        self.queued = False
+        session = self.controller.session
+        if session.busy() or session.waiting is not None:
+            return
+        version = session.version
+        self.controller.sync()
+        if session.version != version:
+            self.show_current()
+
     def show_current(self) -> None:
         part = self.controller.session.part
         if part is None:
@@ -206,12 +243,17 @@ class Panel(QtWidgets.QWidget):
         self.free_answer.clear()
         if question is None:
             self.question.setText(NO_QUESTION)
+            for item in (self.question, self.options, self.free_answer):
+                item.setHidden(True)
             return
         text = question.get("text")
         self.question.setText(text if isinstance(text, str) and text else "The server asked a question.")
         options = question.get("options")
         if isinstance(options, list):
             self.options.addItems([item if isinstance(item, str) else str(item) for item in options])
+        self.question.setHidden(False)
+        self.options.setHidden(self.options.count() == 0)
+        self.free_answer.setHidden(self.options.count() > 0)
 
     def busy(self, state: bool) -> None:
         if state:

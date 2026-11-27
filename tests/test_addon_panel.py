@@ -28,7 +28,14 @@ def app():
 
 class Document:
     def __init__(self):
-        self.inserted, self.threads = [], []
+        self.inserted, self.threads, self.poke = [], [], None
+
+    def watch(self, poke):
+        self.poke = poke
+
+    def change(self, *parts):
+        self.inserted = list(parts)
+        self.poke()
 
     def current(self):
         if not self.inserted:
@@ -137,14 +144,26 @@ def test_questions_are_shown_as_plain_text_and_answered(app):
     widget, server, _ = make(app, confirm(spec_status="NEEDS_ANSWER", questions=[QUESTION]), confirm())
     widget.message.setPlainText("a plate with M6 holes")
     widget.send_button.click()
+    assert widget.question.isHidden() and widget.options.isHidden() and widget.free_answer.isHidden()
     wait(app, lambda: widget.options.count() == 3)
     assert widget.question.textFormat() == PLAIN and widget.question.text() == QUESTION["text"]
+    assert not widget.question.isHidden() and not widget.options.isHidden() and widget.free_answer.isHidden()
     widget.options.setCurrentIndex(1)
     widget.answer_button.click()
     wait(app, lambda: len(server.calls) == 2)
     assert server.calls[1][2]["option"] == 1 and server.calls[1][2]["question_id"] == "m6_fit"
     wait(app, lambda: widget.status.text() == "Ready.")
     assert widget.question.text() == "No open question." and widget.options.count() == 0
+    assert widget.question.isHidden() and widget.options.isHidden() and widget.free_answer.isHidden()
+
+
+def test_a_question_without_options_shows_the_free_answer_field(app):
+    open_question = {"id": "depth", "text": "How deep?"}
+    widget, _, _ = make(app, confirm(spec_status="NEEDS_ANSWER", questions=[open_question]))
+    widget.message.setPlainText("a plate with blind holes")
+    widget.send_button.click()
+    wait(app, lambda: not widget.question.isHidden())
+    assert widget.options.isHidden() and not widget.free_answer.isHidden()
 
 
 def test_broken_edits_are_explained(app):
@@ -194,7 +213,10 @@ def test_show_panel_docks_one_panel_on_the_right(app, monkeypatch):
         def SetString(self, name, value):
             params[name] = value
 
-    fake_app = types.SimpleNamespace(ParamGet=lambda path: Params(), ActiveDocument=None)
+    observers = []
+    fake_app = types.SimpleNamespace(
+        ParamGet=lambda path: Params(), ActiveDocument=None, addDocumentObserver=observers.append
+    )
     monkeypatch.setitem(sys.modules, "FreeCAD", fake_app)
     monkeypatch.setitem(sys.modules, "FreeCADGui", types.SimpleNamespace(getMainWindow=lambda: main))
     monkeypatch.setitem(sys.modules, "Part", types.SimpleNamespace(read=None))
@@ -204,6 +226,7 @@ def test_show_panel_docks_one_panel_on_the_right(app, monkeypatch):
     docks = main.findChildren(QtWidgets.QDockWidget)
     assert len(docks) == 1 and main.dockWidgetArea(docks[0]) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea
     assert isinstance(docks[0].widget(), Panel)
+    assert len(observers) == 1
 
 
 def test_the_card_shows_the_current_part_and_sends_its_edits(app):
@@ -259,3 +282,64 @@ def test_save_step_starts_in_the_documents_folder(app, monkeypatch):
     monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *args: asked.append(args[2]) or ("", ""))
     widget.save_button.click()
     assert asked == [str(Path("C:/parts") / "text2part_r1.step")]
+
+
+def part(revision, height):
+    return {"spec": {**SPEC, "body": {**SPEC["body"], "height": height}}, "revision": revision, "program": None}
+
+
+def card(widget):
+    return json.loads(widget.spec_box.toPlainText())["body"]["height"]
+
+
+def test_the_card_follows_undo_and_redo_but_keeps_unsent_edits(app):
+    widget, _, document = make(app)
+    document.change(part(1, 5), part(2, 7))
+    wait(app, lambda: widget.spec_status.text() == CURRENT)
+    assert card(widget) == 7 and widget.controller.session.part["revision"] == 2
+    widget.spec_box.setPlainText(json.dumps({**SPEC, "body": {**SPEC["body"], "height": 9}}))
+    document.change(part(1, 5), part(2, 7))
+    app.processEvents()
+    assert card(widget) == 9
+    document.change(part(1, 5))
+    wait(app, lambda: card(widget) == 5)
+    assert widget.controller.session.part["revision"] == 1 and widget.spec_status.text() == CURRENT
+    document.change(part(1, 5), part(2, 7))
+    wait(app, lambda: card(widget) == 7)
+    document.change()
+    wait(app, lambda: widget.spec_status.text() == NO_PART)
+    assert widget.spec_box.toPlainText() == "" and widget.controller.session.part is None
+
+
+def test_a_specification_waiting_for_approval_is_not_replaced_by_undo(app):
+    widget, _, document = make(app, confirm())
+    widget.message.setPlainText("a plate")
+    widget.send_button.click()
+    wait(app, lambda: widget.status.text() == "Ready.")
+    document.change(part(1, 7))
+    app.processEvents()
+    assert json.loads(widget.spec_box.toPlainText()) == SPEC and widget.spec_status.text() != CURRENT
+
+
+def test_many_document_events_refresh_the_card_once(app, monkeypatch):
+    widget, _, document = make(app)
+    calls = []
+    monkeypatch.setattr(widget.controller, "sync", lambda: calls.append(1))
+    for _ in range(5):
+        document.poke()
+    app.processEvents()
+    assert calls == [1]
+
+
+def test_the_specification_box_has_room_in_a_short_panel(app):
+    widget, _, _ = make(app)
+    widget.show()
+    for height in (600, 300):
+        widget.resize(360, height)
+        app.processEvents()
+        lines = widget.spec_box.viewport().height() / widget.spec_box.fontMetrics().lineSpacing()
+        assert lines >= panel_module.SPEC_LINES
+    assert widget.splitter.widget(0).isAncestorOf(widget.log)
+    assert widget.splitter.widget(1).isAncestorOf(widget.spec_box)
+    assert not widget.splitter.childrenCollapsible()
+    widget.close()

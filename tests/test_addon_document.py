@@ -241,3 +241,16 @@ def test_the_save_folder_is_the_documents_folder_or_home(tmp_path):
     assert document.folder() == Path.home()
     app.ActiveDocument.FileName = str(tmp_path / "parts" / "plate.FCStd")
     assert document.folder() == tmp_path / "parts"
+
+
+def test_undo_redo_and_document_changes_poke_the_panel():
+    observers, pokes = [], []
+    app = type("App", (), {"addDocumentObserver": staticmethod(observers.append)})()
+    Document(app, None, None).watch(lambda: pokes.append(1))
+    watcher = observers[0]
+    watcher.slotUndoDocument(None)
+    watcher.slotRedoDocument(None)
+    watcher.slotActivateDocument(None)
+    watcher.slotDeletedDocument(None)
+    watcher.slotDeletedObject(None)
+    assert len(observers) == 1 and len(pokes) == 5

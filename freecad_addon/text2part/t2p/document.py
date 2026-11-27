@@ -21,11 +21,36 @@ def is_part(item: object) -> bool:
     return "Text2PartRevision" in getattr(item, "PropertiesList", ())
 
 
+class Watcher:
+    def __init__(self, poke: object):
+        self.poke = poke
+
+    def slotUndoDocument(self, doc: object) -> None:
+        self.poke()
+
+    def slotRedoDocument(self, doc: object) -> None:
+        self.poke()
+
+    def slotActivateDocument(self, doc: object) -> None:
+        self.poke()
+
+    def slotDeletedDocument(self, doc: object) -> None:
+        self.poke()
+
+    def slotDeletedObject(self, item: object) -> None:
+        self.poke()
+
+
 class Document:
     def __init__(self, app: object, gui: object, part: object):
         self.app = app
         self.gui = gui
         self.part = part
+        self.watcher = None
+
+    def watch(self, poke: object) -> None:
+        self.watcher = Watcher(poke)
+        self.app.addDocumentObserver(self.watcher)
 
     def parts(self, doc: object) -> list:
         return [item for item in doc.Objects if is_part(item)]

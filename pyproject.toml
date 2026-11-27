@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest==9.1.1", "ruff==0.14.1"]
+ui = ["PySide6==6.8.1"]
 server = [
     "gradio==6.29.1",
     "langgraph==1.2.21",
