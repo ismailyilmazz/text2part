@@ -18,6 +18,7 @@ class View:
 class Item:
     def __init__(self, name):
         self.Name, self.Label, self.PropertiesList, self.modes = name, name, ["Label", "Shape"], {}
+        self.Visibility = True
         self.ViewObject = View()
 
     def addProperty(self, kind, name, group, tip):
@@ -46,6 +47,7 @@ class Doc:
 
     def commitTransaction(self):
         self.log.append(("commit",))
+        self.committed = [item.Visibility for item in self.Objects]
 
     def abortTransaction(self):
         self.log.append(("abort",))
@@ -127,11 +129,8 @@ def test_a_new_revision_hides_older_parts_and_drafts():
     document.insert(drawn(None, True, "FAIL", "text2part failed draft"))
     document.insert(drawn(2))
     first, draft, second = document.app.ActiveDocument.Objects
-    assert (first.ViewObject.Visibility, draft.ViewObject.Visibility, second.ViewObject.Visibility) == (
-        False,
-        False,
-        True,
-    )
+    assert (first.Visibility, draft.Visibility, second.Visibility) == (False, False, True)
+    assert document.app.ActiveDocument.committed == [False, False, True]
 
 
 def test_a_draft_is_see_through_and_coloured_and_keeps_the_current_part_visible():
@@ -140,7 +139,7 @@ def test_a_draft_is_see_through_and_coloured_and_keeps_the_current_part_visible(
     document.insert(drawn(None, True, "UNVERIFIED", "text2part unverified draft"))
     document.insert(drawn(None, True, "FAIL", "text2part failed draft"))
     current, old_draft, draft = document.app.ActiveDocument.Objects
-    assert current.ViewObject.Visibility and not old_draft.ViewObject.Visibility and draft.ViewObject.Visibility
+    assert current.Visibility and not old_draft.Visibility and draft.Visibility
     assert draft.ViewObject.Transparency == DRAFT_TRANSPARENCY and draft.ViewObject.ShapeColor == DRAFT_COLORS["FAIL"]
     assert old_draft.ViewObject.ShapeColor == DRAFT_COLORS["UNVERIFIED"] and draft.Text2PartRevision == 0
 
@@ -231,3 +230,14 @@ def test_the_current_part_is_the_latest_verified_one(objects, expected):
     assert (found or {}).get("revision") == expected
     if found:
         assert found["spec"] == SPEC and found["program"] is None
+
+
+def test_the_save_folder_is_the_documents_folder_or_home(tmp_path):
+    app = App()
+    document = Document(app, Gui(), Part())
+    assert document.folder() == Path.home()
+    app.ActiveDocument = Doc()
+    app.ActiveDocument.FileName = ""
+    assert document.folder() == Path.home()
+    app.ActiveDocument.FileName = str(tmp_path / "parts" / "plate.FCStd")
+    assert document.folder() == tmp_path / "parts"

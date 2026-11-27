@@ -14,6 +14,8 @@ PLAIN = QtCore.Qt.TextFormat.PlainText
 SERVER_ORDER = ("space", "local")
 SERVER_LABELS = {"space": "Hugging Face Space", "local": "This computer (127.0.0.1:7860)"}
 NO_QUESTION = "No open question."
+CURRENT = "This is the current part. Edit it and press 'Send edits' for a new revision, or describe a change below."
+NO_PART = "No part yet. Describe one below, or paste a specification and press 'Send edits'."
 PANELS = {}
 
 
@@ -69,6 +71,7 @@ class Panel(QtWidgets.QWidget):
         self.server_box.setCurrentIndex(SERVER_ORDER.index(chosen))
         self.connect_signals()
         self.controller.start_up()
+        self.show_current()
 
     def build(self) -> None:
         layout = QtWidgets.QVBoxLayout(self)
@@ -82,7 +85,8 @@ class Panel(QtWidgets.QWidget):
         self.log = QtWidgets.QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(1000)
-        layout.addWidget(self.log, 2)
+        self.log.setMinimumHeight(140)
+        layout.addWidget(self.log, 3)
         self.status = plain_label("Ready.")
         layout.addWidget(self.status)
 
@@ -100,13 +104,13 @@ class Panel(QtWidgets.QWidget):
         self.free_answer = QtWidgets.QLineEdit()
         self.free_answer.setPlaceholderText("Your answer, when the question has no options")
         card.addWidget(self.free_answer)
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = QtWidgets.QGridLayout()
         self.approve_button = QtWidgets.QPushButton("Approve")
         self.edit_button = QtWidgets.QPushButton("Send edits")
         self.answer_button = QtWidgets.QPushButton("Answer")
         self.cancel_button = QtWidgets.QPushButton("Cancel")
-        for button in (self.approve_button, self.edit_button, self.answer_button, self.cancel_button):
-            buttons.addWidget(button)
+        for index, button in enumerate((self.approve_button, self.edit_button, self.answer_button, self.cancel_button)):
+            buttons.addWidget(button, index // 2, index % 2)
         card.addLayout(buttons)
         layout.addWidget(group, 2)
 
@@ -154,7 +158,10 @@ class Panel(QtWidgets.QWidget):
             self.new_part.setChecked(False)
 
     def send_edits(self) -> None:
-        self.controller.edit(self.spec_box.toPlainText())
+        busy = self.controller.session.busy()
+        self.controller.edit(self.spec_box.toPlainText(), self.new_part.isChecked())
+        if not busy and self.controller.session.busy():
+            self.new_part.setChecked(False)
 
     def answer(self) -> None:
         option = self.options.currentIndex() if self.options.count() else None
@@ -164,13 +171,24 @@ class Panel(QtWidgets.QWidget):
         for line in view.lines:
             self.log.appendPlainText(line)
         self.log.appendPlainText("")
+        bar = self.log.verticalScrollBar()
+        bar.setValue(bar.maximum())
         if view.kind == "confirm":
             self.show_card(view)
         elif view.kind == "done":
-            self.spec_status.setText("Finished. Send a message to change the part.")
+            self.show_current()
             self.show_question(None)
         elif "resend" in view.actions:
             self.show_question(None)
+
+    def show_current(self) -> None:
+        part = self.controller.session.part
+        if part is None:
+            self.spec_box.setPlainText("")
+            self.spec_status.setText(NO_PART)
+            return
+        self.spec_box.setPlainText(json.dumps(part["spec"], indent=2, ensure_ascii=False))
+        self.spec_status.setText(CURRENT)
 
     def show_card(self, view: object) -> None:
         if isinstance(view.spec, dict):

@@ -527,3 +527,36 @@ def test_a_crash_while_reading_any_answer_still_ends_the_wait(monkeypatch):
     monkeypatch.setattr(state, "read", lambda response, pending: (_ for _ in ()).throw(RecursionError("deep")))
     view = state.accept(confirm(payload["request_id"]))
     assert view.kind == "error" and not state.busy()
+
+
+def test_revise_sends_the_json_with_the_current_part_as_base():
+    state = session()
+    assert state.revise("x").lines == ["The edited specification is not valid JSON."]
+    endpoint, payload = state.revise({"family": "plate"})
+    assert endpoint == "message" and payload["edited_spec"] == {"family": "plate"} and "base_spec" not in payload
+    state.accept(confirm(payload["request_id"]))
+    state.decide("approve")
+    state.accept(verified(payload["request_id"], 1))
+    assert state.revise({"family": "plate"}) is not None
+    assert state.busy() and state.revise({"a": 1}).lines == [
+        "Still working on the previous request. Please wait for it to finish."
+    ]
+
+
+def test_a_revision_from_json_survives_a_server_restart():
+    state = session()
+    through(state)
+    _, payload = state.revise({**SPEC, "body": {**SPEC["body"], "height": 9}})
+    state.accept({"request_id": payload["request_id"], "phase": "error", "error": {"code": "unknown_request"}})
+    _, again = state.resend()
+    assert again["edited_spec"]["body"]["height"] == 9 and again["base_revision"] == 1
+    assert again["request_id"] != payload["request_id"]
+
+
+def test_pressing_a_card_button_on_a_finished_part_says_what_to_do():
+    state = session()
+    through(state)
+    assert state.decide("approve").lines == [
+        "Nothing is waiting for approval. Write the change below and press Send, "
+        "or edit the specification and press 'Send edits'."
+    ]

@@ -87,12 +87,16 @@ class Controller:
     def cancel(self) -> None:
         self.start(self.session.decide("cancel"))
 
-    def edit(self, text: object) -> None:
+    def edit(self, text: object, new_part: bool = False) -> None:
         spec = parse_spec(text)
         if isinstance(spec, str):
             self.screen.present(notice(spec))
             return
-        self.start(self.session.decide("edit", spec=spec))
+        if self.session.waiting is not None or self.session.busy():
+            self.start(self.session.decide("edit", spec=spec))
+            return
+        self.sync()
+        self.start(self.session.revise(spec, new_part))
 
     def answer(self, option: object = None, text: object = None) -> None:
         if not self.questions:
@@ -163,7 +167,7 @@ class Controller:
             self.screen.present(notice("There is no part from this session to save yet."))
             return
         name = self.drawn["label"].replace(" ", "_") + ".step"
-        chosen = self.screen.ask_path(name)
+        chosen = self.screen.ask_path(str(self.document.folder() / name))
         if not chosen:
             return
         target = Path(chosen)

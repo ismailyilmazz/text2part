@@ -1,5 +1,6 @@
 import base64
 import itertools
+from pathlib import Path
 
 import pytest
 from t2p import client
@@ -36,11 +37,16 @@ class Document:
     def __init__(self, current=None, problem=None, added=True):
         self.found, self.problem, self.added, self.inserted = current, problem, added, []
 
+    def folder(self):
+        return Path("C:/parts")
+
     def current(self):
         return self.found
 
     def insert(self, part):
         self.inserted.append(part)
+        if self.added and not part["draft"]:
+            self.found = {"spec": part["spec"], "revision": part["revision"], "program": part["program"]}
         return self.added, self.problem
 
 
@@ -311,7 +317,7 @@ def test_code_and_step_can_be_shown_and_saved(tmp_path):
     controller.show_code()
     assert screen.programs == ["import cadquery as cq\n"]
     controller.save_step()
-    assert screen.asked == "text2part_r1.step" and screen.views[-1].kind == "done"
+    assert screen.asked == str(Path("C:/parts") / "text2part_r1.step") and screen.views[-1].kind == "done"
     screen.path = str(tmp_path / "part.step")
     controller.save_step()
     assert (tmp_path / "part.step").read_bytes() == STEP and screen.last().lines == ["Saved part.step."]
@@ -325,3 +331,32 @@ def test_even_a_hard_failure_in_the_call_ends_the_wait(error):
     controller, _, screen, _ = make(error)
     controller.send("a plate")
     assert screen.last().kind == "error" and screen.states == [True, False] and not controller.session.busy()
+
+
+def test_a_finished_part_is_revised_from_its_json_without_the_model():
+    controller, server, screen, _ = make(confirm(), verified(1), confirm())
+    controller.send("a plate")
+    controller.approve()
+    controller.edit('{"family": "plate", "body": {"length": 70}}')
+    address, endpoint, payload = server.calls[2]
+    assert endpoint == "message" and payload["edited_spec"] == {"family": "plate", "body": {"length": 70}}
+    assert payload["message"] == "" and payload["base_spec"] == SPEC and payload["base_revision"] == 1
+    assert screen.last().kind == "confirm"
+
+
+def test_json_without_a_part_or_with_new_part_starts_a_new_part():
+    controller, server, _, _ = make(confirm(), confirm(), verified(1), confirm())
+    controller.edit('{"family": "plate"}')
+    assert server.calls[0][1] == "message" and "base_spec" not in server.calls[0][2]
+    controller.edit('{"family": "plate", "body": {}}')
+    assert server.calls[1][1] == "approve" and server.calls[1][2]["action"] == "edit"
+    controller.approve()
+    controller.edit('{"family": "block"}', new_part=True)
+    assert server.calls[3][1] == "message" and "base_spec" not in server.calls[3][2]
+
+
+def test_the_document_part_is_the_base_for_json_edits_too():
+    document = Document(current={"spec": SPEC, "revision": 4, "program": None})
+    controller, server, _, _ = make(confirm(), document=document)
+    controller.edit('{"family": "plate"}')
+    assert server.calls[0][2]["base_revision"] == 4

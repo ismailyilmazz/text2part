@@ -1,9 +1,11 @@
 import base64
+import json
 import os
 import sys
 import threading
 import time
 import types
+from pathlib import Path
 
 import pytest
 
@@ -12,7 +14,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 QtCore = pytest.importorskip("PySide6.QtCore")
 
 from t2p import panel as panel_module  # noqa: E402
-from t2p.panel import PLAIN, Panel  # noqa: E402
+from t2p.panel import CURRENT, NO_PART, PLAIN, Panel  # noqa: E402
 
 SPEC = {"family": "plate", "body": {"length": 60, "width": 40, "height": 5}}
 STEP = b"ISO-10303-21;\nHEADER;"
@@ -29,7 +31,13 @@ class Document:
         self.inserted, self.threads = [], []
 
     def current(self):
-        return None
+        if not self.inserted:
+            return None
+        part = self.inserted[-1]
+        return {"spec": part["spec"], "revision": part["revision"], "program": part["program"]}
+
+    def folder(self):
+        return Path("C:/parts")
 
     def insert(self, part):
         self.inserted.append(part)
@@ -196,3 +204,58 @@ def test_show_panel_docks_one_panel_on_the_right(app, monkeypatch):
     docks = main.findChildren(QtWidgets.QDockWidget)
     assert len(docks) == 1 and main.dockWidgetArea(docks[0]) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea
     assert isinstance(docks[0].widget(), Panel)
+
+
+def test_the_card_shows_the_current_part_and_sends_its_edits(app):
+    widget, server, document = make(app, confirm(), verified, confirm())
+    assert widget.spec_status.text() == NO_PART and widget.spec_box.toPlainText() == ""
+    widget.message.setPlainText("a plate")
+    widget.send_button.click()
+    wait(app, lambda: widget.status.text() == "Ready.")
+    widget.approve_button.click()
+    wait(app, lambda: document.inserted)
+    assert widget.spec_status.text() == CURRENT and json.loads(widget.spec_box.toPlainText()) == SPEC
+    widget.spec_box.setPlainText(json.dumps({**SPEC, "body": {**SPEC["body"], "height": 9}}))
+    widget.edit_button.click()
+    wait(app, lambda: len(server.calls) == 3)
+    endpoint, payload = server.calls[2][1:]
+    assert endpoint == "message" and payload["edited_spec"]["body"]["height"] == 9 and payload["base_revision"] == 1
+
+
+def test_the_log_always_shows_the_newest_message(app):
+    widget, _, _ = make(app)
+    widget.resize(360, 700)
+    widget.show()
+    for _ in range(30):
+        widget.approve_button.click()
+    app.processEvents()
+    bar = widget.log.verticalScrollBar()
+    bar.setValue(0)
+    widget.approve_button.click()
+    app.processEvents()
+    assert bar.maximum() > 0 and bar.value() == bar.maximum()
+    widget.close()
+
+
+def test_the_card_buttons_sit_in_two_rows(app):
+    widget, _, _ = make(app)
+    card = widget.approve_button.parentWidget().layout()
+    [grid] = [card.itemAt(index).layout() for index in range(card.count()) if card.itemAt(index).layout()]
+    positions = [
+        grid.getItemPosition(grid.indexOf(button))[:2]
+        for button in (widget.approve_button, widget.edit_button, widget.answer_button, widget.cancel_button)
+    ]
+    assert positions == [(0, 0), (0, 1), (1, 0), (1, 1)]
+
+
+def test_save_step_starts_in_the_documents_folder(app, monkeypatch):
+    widget, _, _ = make(app, confirm(), verified)
+    widget.message.setPlainText("a plate")
+    widget.send_button.click()
+    wait(app, lambda: widget.status.text() == "Ready.")
+    widget.approve_button.click()
+    wait(app, lambda: "revision 1" in widget.log.toPlainText())
+    asked = []
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *args: asked.append(args[2]) or ("", ""))
+    widget.save_button.click()
+    assert asked == [str(Path("C:/parts") / "text2part_r1.step")]

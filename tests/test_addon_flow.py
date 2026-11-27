@@ -228,3 +228,18 @@ def test_a_program_the_compiler_rejects_is_the_models_failure(server):
         "The model could not write a working program for this part. Try describing it differently.",
         "It took 2 attempts.",
     ]
+
+
+def test_a_finished_part_is_revised_from_json_through_a_real_server(server):
+    nine = {**SPEC, "body": {**SPEC["body"], "height": 9}}
+    model = ScriptedModel({"SPEC": [json.dumps({"spec": SPEC})], "CODE": [program(SPEC), program(nine)]})
+    address = server(model)
+    state = Session(session_id="revise")
+    drive(state, address, state.ask("a plate"))
+    drive(state, address, state.decide("approve"))
+    assert state.part["revision"] == 1
+    view = drive(state, address, state.revise(state.part["spec"] | {"body": {**SPEC["body"], "height": 9}}))
+    assert (view.kind, view.spec_status, view.spec) == ("confirm", "VALID", canonical(nine))
+    view = drive(state, address, state.decide("approve"))
+    assert view.lines == ["The part is verified and added as revision 2."] and state.part["spec"] == canonical(nine)
+    assert (model.count("SPEC"), model.count("EDIT"), model.count("CODE")) == (1, 0, 2)

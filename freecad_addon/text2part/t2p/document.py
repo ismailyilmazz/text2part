@@ -73,6 +73,7 @@ class Document:
         except Exception as error:
             return False, f"FreeCAD could not open a document for the part ({type(error).__name__})."
         try:
+            self.hide_older(doc, part)
             item = self.add(doc, part, shape)
             doc.recompute()
             doc.commitTransaction()
@@ -99,14 +100,20 @@ class Document:
         setattr(item, "Text2PartSession", part["session_id"])
         return item
 
+    def hide_older(self, doc: object, part: dict) -> None:
+        for other in self.parts(doc):
+            if other.Text2PartDraft or not part["draft"]:
+                setattr(other, "Visibility", False)
+
+    def folder(self) -> Path:
+        doc = self.app.ActiveDocument
+        name = getattr(doc, "FileName", "") if doc is not None else ""
+        if isinstance(name, str) and name:
+            return Path(name).parent
+        return Path.home()
+
     def arrange(self, doc: object, item: object, part: dict) -> str | None:
         problems = []
-        try:
-            for other in self.parts(doc):
-                if other is not item and (other.Text2PartDraft or not part["draft"]):
-                    setattr(other.ViewObject, "Visibility", False)
-        except Exception as error:
-            problems.append(f"older parts could not be hidden ({type(error).__name__})")
         if part["draft"]:
             try:
                 setattr(item.ViewObject, "Transparency", DRAFT_TRANSPARENCY)

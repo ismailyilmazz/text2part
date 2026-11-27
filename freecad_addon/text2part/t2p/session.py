@@ -156,7 +156,17 @@ class Session:
             return notice("Describe the part first.")
         if len(text) > MAX_MESSAGE:
             return notice(f"The message is too long; keep it under {MAX_MESSAGE} characters.")
-        payload = {"request_id": self.new_id(), "session_id": self.session_id, "message": text}
+        return self.start({"message": text}, new_part)
+
+    def revise(self, spec: object, new_part: bool = False) -> tuple | View:
+        if self.pending:
+            return notice(BUSY)
+        if not isinstance(spec, dict):
+            return notice("The edited specification is not valid JSON.")
+        return self.start({"message": "", "edited_spec": spec}, new_part)
+
+    def start(self, content: dict, new_part: bool) -> tuple:
+        payload = {"request_id": self.new_id(), "session_id": self.session_id, **content}
         base = None
         if self.part and not new_part:
             payload["base_spec"] = copy.deepcopy(self.part["spec"])
@@ -175,6 +185,11 @@ class Session:
         if self.pending:
             return notice(BUSY)
         if self.waiting is None:
+            if self.part:
+                return notice(
+                    "Nothing is waiting for approval. Write the change below and press Send, "
+                    "or edit the specification and press 'Send edits'."
+                )
             return notice("There is no specification waiting for a decision. Describe a part first.")
         payload = {"request_id": self.waiting["request_id"], "action": action}
         if action == "edit":
