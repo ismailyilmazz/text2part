@@ -1,0 +1,122 @@
+import json
+import tempfile
+from pathlib import Path
+
+from t2p import client
+
+GROUP = "text2part"
+PROPERTIES = (
+    ("App::PropertyString", "Text2PartSpec", "The specification of this part as JSON"),
+    ("App::PropertyInteger", "Text2PartRevision", "Revision number; 0 for drafts"),
+    ("App::PropertyString", "Text2PartProgram", "The program that built this part"),
+    ("App::PropertyString", "Text2PartStatus", "VERIFIED, UNVERIFIED or FAIL"),
+    ("App::PropertyBool", "Text2PartDraft", "True when the part is only a draft"),
+    ("App::PropertyString", "Text2PartSession", "The panel session that made this part"),
+)
+DRAFT_COLORS = {"UNVERIFIED": (1.0, 0.6, 0.0), "FAIL": (0.85, 0.15, 0.15)}
+DRAFT_TRANSPARENCY = 60
+
+
+def is_part(item: object) -> bool:
+    return "Text2PartRevision" in getattr(item, "PropertiesList", ())
+
+
+class Document:
+    def __init__(self, app: object, gui: object, part: object):
+        self.app = app
+        self.gui = gui
+        self.part = part
+
+    def parts(self, doc: object) -> list:
+        return [item for item in doc.Objects if is_part(item)]
+
+    def current(self) -> dict | None:
+        doc = self.app.ActiveDocument
+        if doc is None:
+            return None
+        for item in reversed(self.parts(doc)):
+            if item.Text2PartDraft or item.Text2PartRevision < 1:
+                continue
+            try:
+                spec = client.strict_json(item.Text2PartSpec)
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(spec, dict):
+                return {"spec": spec, "revision": item.Text2PartRevision, "program": item.Text2PartProgram or None}
+        return None
+
+    def read_step(self, step: bytes) -> object:
+        folder = Path(tempfile.mkdtemp(prefix="text2part-"))
+        path = folder / "part.step"
+        try:
+            path.write_bytes(step)
+            shape = self.part.read(str(path))
+            if shape.isNull():
+                return "FreeCAD read an empty shape from the STEP file."
+            return shape
+        except Exception as error:
+            return f"FreeCAD could not read the STEP file ({type(error).__name__})."
+        finally:
+            try:
+                path.unlink(missing_ok=True)
+                folder.rmdir()
+            except OSError:
+                pass
+
+    def insert(self, part: dict) -> tuple:
+        shape = self.read_step(part["step"])
+        if isinstance(shape, str):
+            return False, shape
+        try:
+            doc = self.app.ActiveDocument or self.app.newDocument("text2part")
+            doc.openTransaction(part["label"])
+        except Exception as error:
+            return False, f"FreeCAD could not open a document for the part ({type(error).__name__})."
+        try:
+            item = self.add(doc, part, shape)
+            doc.recompute()
+            doc.commitTransaction()
+        except Exception as error:
+            try:
+                doc.abortTransaction()
+            except Exception:
+                pass
+            return False, f"FreeCAD could not add the part ({type(error).__name__})."
+        return True, self.arrange(doc, item, part)
+
+    def add(self, doc: object, part: dict, shape: object) -> object:
+        item = doc.addObject("Part::Feature", "Text2Part")
+        setattr(item, "Shape", shape)
+        setattr(item, "Label", part["label"])
+        for kind, name, tip in PROPERTIES:
+            item.addProperty(kind, name, GROUP, tip)
+            item.setEditorMode(name, 1)
+        setattr(item, "Text2PartSpec", json.dumps(part["spec"], sort_keys=True) if part["spec"] is not None else "")
+        setattr(item, "Text2PartRevision", part["revision"] or 0)
+        setattr(item, "Text2PartProgram", part["program"] or "")
+        setattr(item, "Text2PartStatus", part["status"])
+        setattr(item, "Text2PartDraft", bool(part["draft"]))
+        setattr(item, "Text2PartSession", part["session_id"])
+        return item
+
+    def arrange(self, doc: object, item: object, part: dict) -> str | None:
+        problems = []
+        try:
+            for other in self.parts(doc):
+                if other is not item and (other.Text2PartDraft or not part["draft"]):
+                    setattr(other.ViewObject, "Visibility", False)
+        except Exception as error:
+            problems.append(f"older parts could not be hidden ({type(error).__name__})")
+        if part["draft"]:
+            try:
+                setattr(item.ViewObject, "Transparency", DRAFT_TRANSPARENCY)
+                setattr(item.ViewObject, "ShapeColor", DRAFT_COLORS.get(part["status"], DRAFT_COLORS["FAIL"]))
+            except Exception as error:
+                problems.append(f"the draft colors could not be set ({type(error).__name__})")
+        try:
+            self.gui.SendMsgToActiveView("ViewFit")
+        except Exception as error:
+            problems.append(f"the view could not be fitted ({type(error).__name__})")
+        if problems:
+            return "The part was added, but " + " and ".join(problems) + "."
+        return None

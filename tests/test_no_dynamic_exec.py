@@ -10,7 +10,28 @@ import pytest
 ROOT = Path(__file__).parent.parent
 PACKAGE = ROOT / "text2part"
 ADDON = ROOT / "freecad_addon"
-FORBIDDEN_NAMES = {"exec", "eval", "compile", "__import__", "globals", "locals", "vars", "breakpoint", "input"}
+DEPLOY = ROOT / "deploy"
+FORBIDDEN_NAMES = {
+    "exec",
+    "eval",
+    "compile",
+    "__import__",
+    "globals",
+    "locals",
+    "vars",
+    "breakpoint",
+    "input",
+    "doCommand",
+    "doCommandGui",
+    "doCommandSkip",
+    "runCommand",
+    "runMacro",
+    "loadFile",
+    "QProcess",
+    "openUrl",
+    "startDetached",
+    "openDocument",
+}
 FORBIDDEN_MODULES = {
     "importlib",
     "pickle",
@@ -25,6 +46,7 @@ FORBIDDEN_MODULES = {
     "builtins",
     "operator",
     "types",
+    "webbrowser",
 }
 SYS_ATTRIBUTES = {"argv", "executable", "exit", "path", "platform", "stderr", "stdin", "stdout"}
 ALLOWED_MODULES = {"importlib.metadata"}
@@ -33,7 +55,11 @@ REFLECTION = {"getattr", "setattr", "delattr", "hasattr"}
 ADDON_FILES = sorted(path for path in ADDON.rglob("*") if path.is_file() and path.suffix != ".pyc")
 ADDON_SUFFIXES = {".py", ".FCMacro", ".xml", ".svg", ".png", ".md"}
 ADDON_MODULES = {"subprocess", "os", "shutil", "multiprocessing", "pty", "signal"}
-FILES = sorted(PACKAGE.rglob("*.py")) + [path for path in ADDON_FILES if path.suffix in (".py", ".FCMacro")]
+FILES = (
+    sorted(PACKAGE.rglob("*.py"))
+    + [path for path in ADDON_FILES if path.suffix in (".py", ".FCMacro")]
+    + sorted(DEPLOY.rglob("*.py"))
+)
 GRAPH_FILE = "agent/graph.py"
 
 
@@ -56,7 +82,10 @@ def graph_build(node):
 
 def problems(tree, graph_file=False):
     found = []
+    called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
     for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in REFLECTION and id(node) not in called:
+            found.append((node.lineno, f"{node.id} used as a value"))
         if isinstance(node, ast.Name) and (node.id in FORBIDDEN_NAMES or dunder(node.id)):
             found.append((node.lineno, node.id))
         if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_NAMES and not (graph_file and graph_build(node)):
@@ -73,6 +102,12 @@ def problems(tree, graph_file=False):
             and node.attr not in SYS_ATTRIBUTES
         ):
             found.append((node.lineno, f"sys.{node.attr}"))
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            found.extend(
+                (node.lineno, f"import of {item.name}")
+                for item in node.names
+                if any(part in FORBIDDEN_NAMES for part in item.name.split("."))
+            )
         if isinstance(node, ast.Import):
             found.extend((node.lineno, item.name) for item in node.names if forbidden_module(item.name))
         if isinstance(node, ast.ImportFrom) and forbidden_module(node.module or ""):
@@ -238,6 +273,18 @@ def test_the_scan_detects_what_it_forbids():
         "import langgraph.graph as lg\nlg.StateGraph = f",
         "sys.modules['builtins']",
         "import types",
+        "FreeCADGui.doCommand(text)",
+        "Gui.runCommand('Std_Macro')",
+        "FreeCAD.loadFile(path)",
+        "QtCore.QProcess.startDetached(program)",
+        "QtGui.QDesktopServices.openUrl(link)",
+        "list(map(setattr, [o], [name], [v]))",
+        "functools.partial(setattr, o, name, v)()",
+        "run = getattr",
+        "from PySide6.QtCore import QProcess as P\nP().start('x')",
+        "from PySide6 import QtCore\nQtCore.QProcess",
+        "import webbrowser\nwebbrowser.open(u)",
+        "FreeCAD.openDocument(path)",
     ]
     for sample in samples:
         assert problems(ast.parse(sample)), sample

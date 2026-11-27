@@ -1,4 +1,5 @@
 MAX_DETAIL = 240
+MAX_ISSUES = 50
 CHECK_ORDER = ("validity", "body", "holes", "pockets", "corners", "surfaces", "symmetric_difference")
 CHECK_STEPS = {
     "specification": "checking the specification",
@@ -131,7 +132,9 @@ def failed_lines(result: dict) -> list:
 
 def issue_lines(result: dict) -> list:
     issues = result.get("issues")
-    return [f"- {first_line(issue)}" for issue in issues if first_line(issue)] if isinstance(issues, list) else []
+    if not isinstance(issues, list):
+        return []
+    return [f"- {first_line(issue)}" for issue in issues[:MAX_ISSUES] if first_line(issue)]
 
 
 def attempt_summary(result: dict) -> str:

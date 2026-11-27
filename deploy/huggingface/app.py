@@ -1,9 +1,15 @@
+import os
+import tempfile
 import time
+from pathlib import Path
 
 import gradio as gr
 import spaces
 
 from text2part.envcheck import run_checks
+from text2part.server import QUEUE, add_endpoints, build_service, model_from_env
+
+STATE = Path(tempfile.gettempdir()) / "text2part" / "state.sqlite"
 
 
 def env_report() -> dict:
@@ -29,11 +35,16 @@ def gpu_probe() -> dict:
     return result
 
 
-with gr.Blocks(title="text2part") as demo:
-    gr.Markdown("text2part backend: environment probe")
+STATE.parent.mkdir(parents=True, exist_ok=True)
+service = build_service(model_from_env(os.environ), STATE)
+
+with gr.Blocks(title="text2part", analytics_enabled=False) as demo:
+    gr.Markdown("text2part backend")
     output = gr.JSON()
     gr.Button("Environment report").click(env_report, outputs=output, api_name="env_report")
     gr.Button("GPU probe").click(gpu_probe, outputs=output, api_name="gpu_probe")
+    add_endpoints(service)
+demo.queue(max_size=QUEUE)
 
 if __name__ == "__main__":
     demo.launch(ssr_mode=False)

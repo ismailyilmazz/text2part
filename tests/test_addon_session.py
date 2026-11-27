@@ -435,7 +435,7 @@ def test_server_text_is_cleaned_before_it_is_shown():
         confirm(
             payload["request_id"],
             notice=f"echo {token}\u202e\x1b[2J",
-            issues=[{"message": "y" * 100000}],
+            issues=[{"message": "y" * 10000}],
         )
     )
     assert token not in " ".join(view.lines) and "***" in view.lines[0]
@@ -466,3 +466,64 @@ def test_an_undescribed_server_error_says_so():
     _, payload = state.ask("a plate")
     view = state.accept({"request_id": payload["request_id"], "phase": "error", "error": "boom"})
     assert view.lines == ["The server reported a problem it did not describe."]
+
+
+def nested(depth):
+    value = 1
+    for _ in range(depth):
+        value = {"a": [value]}
+    return value
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda rid: confirm(rid, spec=nested(900)),
+        lambda rid: confirm(rid, spec={"text": "x" * 70000}),
+        lambda rid: confirm(rid, questions=[{"id": str(index), "text": "q"} for index in range(51)]),
+        lambda rid: confirm(rid, questions=[{"id": "q", "text": "q", "options": ["o"] * 51}]),
+        lambda rid: confirm(rid, issues=[{"message": "m"}] * 51),
+        lambda rid: confirm(rid, issues=nested(30)),
+        lambda rid: verified(rid, 1, spec=nested(900)),
+        lambda rid: verified(rid, 1, spec={"text": "x" * 70000}),
+        lambda rid: done(rid, "UNSUPPORTED", issues=["i"] * 51),
+        lambda rid: done(rid, "UNSUPPORTED", issues=["i"] * 1000000),
+        lambda rid: done(rid, "FAIL", report={"checks": [{"name": "holes", "status": "FAIL"}] * 100000}),
+        lambda rid: done(rid, "FAIL", attempts=[{}] * 100000),
+    ],
+)
+def test_oversized_or_deeply_nested_answers_are_refused(build):
+    state = session()
+    _, payload = state.ask("a plate")
+    view = state.accept(build(payload["request_id"]))
+    assert (view.kind, view.lines, view.actions) == (
+        "error",
+        ["The server sent an answer in an unexpected shape."],
+        ("retry",),
+    )
+    assert view.part is None and state.part is None and not state.busy()
+
+
+def test_a_huge_program_is_not_kept():
+    state = session()
+    _, payload = state.ask("a plate")
+    state.accept(confirm(payload["request_id"]))
+    state.decide("approve")
+    view = state.accept(done(payload["request_id"], "VERIFIED", revision=1, step_base64=STEP64, program="x" * 70000))
+    assert view.part["program"] is None and state.part["revision"] == 1
+
+
+def test_options_that_are_not_text_keep_their_place():
+    state = session()
+    _, payload = state.ask("a plate")
+    question = {"id": "q", "text": "Pick", "options": ["a", {"big": "x" * 1000}, 3]}
+    view = state.accept(confirm(payload["request_id"], questions=[question]))
+    assert view.questions[0]["options"] == ["a", "(unreadable option)", "(unreadable option)"]
+
+
+def test_a_crash_while_reading_any_answer_still_ends_the_wait(monkeypatch):
+    state = session()
+    _, payload = state.ask("a plate")
+    monkeypatch.setattr(state, "read", lambda response, pending: (_ for _ in ()).throw(RecursionError("deep")))
+    view = state.accept(confirm(payload["request_id"]))
+    assert view.kind == "error" and not state.busy()

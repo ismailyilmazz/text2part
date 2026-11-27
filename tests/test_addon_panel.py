@@ -1,0 +1,198 @@
+import base64
+import os
+import sys
+import threading
+import time
+import types
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+QtCore = pytest.importorskip("PySide6.QtCore")
+
+from t2p import panel as panel_module  # noqa: E402
+from t2p.panel import PLAIN, Panel  # noqa: E402
+
+SPEC = {"family": "plate", "body": {"length": 60, "width": 40, "height": 5}}
+STEP = b"ISO-10303-21;\nHEADER;"
+QUESTION = {"id": "m6_fit", "text": "<b>Which</b> fit?<img src=x>", "options": ["Fine", "Medium", "Coarse"]}
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+class Document:
+    def __init__(self):
+        self.inserted, self.threads = [], []
+
+    def current(self):
+        return None
+
+    def insert(self, part):
+        self.inserted.append(part)
+        self.threads.append(threading.current_thread() is threading.main_thread())
+        return True, None
+
+
+class Settings:
+    def __init__(self, name="space"):
+        self.name = name
+
+    def server(self):
+        return self.name
+
+    def set_server(self, name):
+        self.name = name
+
+
+class Server:
+    def __init__(self, *answers, hold=None):
+        self.answers, self.calls, self.threads, self.hold = list(answers), [], [], hold
+
+    def __call__(self, address, endpoint, payload):
+        self.calls.append((address, endpoint, payload))
+        self.threads.append(threading.current_thread() is threading.main_thread())
+        if self.hold is not None:
+            self.hold.wait(10)
+        return self.answers.pop(0)(payload)
+
+
+def confirm(**extra):
+    return lambda payload: {
+        "request_id": payload["request_id"],
+        "phase": "confirm",
+        "spec_status": "VALID",
+        "spec": SPEC,
+        **extra,
+    }
+
+
+def verified(payload):
+    result = {
+        "outcome": "VERIFIED",
+        "spec": SPEC,
+        "revision": 1,
+        "program": "import cadquery as cq\n",
+        "step_base64": base64.b64encode(STEP).decode(),
+    }
+    return {"request_id": payload["request_id"], "phase": "done", "result": result}
+
+
+def wait(app, condition, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError("timed out waiting for the panel")
+        app.processEvents()
+        time.sleep(0.01)
+
+
+def make(app, *answers, settings=None, hold=None):
+    server, document = Server(*answers, hold=hold), Document()
+    widget = Panel(document, settings or Settings(), call=server)
+    return widget, server, document
+
+
+def test_a_part_is_built_from_the_panel_without_blocking_it(app):
+    widget, server, document = make(app, confirm(), verified)
+    assert "Describe a part in English" in widget.log.toPlainText()
+    widget.message.setPlainText("a 60 x 40 x 5 plate")
+    widget.send_button.click()
+    assert widget.message.toPlainText() == "" and widget.status.text().startswith("Working...")
+    wait(app, lambda: widget.status.text() == "Ready.")
+    assert '"length": 60' in widget.spec_box.toPlainText() and widget.spec_status.text().startswith("Valid.")
+    widget.approve_button.click()
+    wait(app, lambda: document.inserted)
+    assert "The part is verified and added as revision 1." in widget.log.toPlainText()
+    assert server.threads == [False, False] and document.threads == [True]
+
+
+def test_buttons_pressed_while_waiting_explain_why_nothing_happens(app):
+    hold = threading.Event()
+    widget, server, _ = make(app, confirm(), hold=hold)
+    widget.message.setPlainText("a plate")
+    widget.send_button.click()
+    widget.approve_button.click()
+    widget.message.setPlainText("another")
+    widget.send_button.click()
+    assert widget.log.toPlainText().count("Still working on the previous request.") == 2
+    assert widget.message.toPlainText() == "another"
+    hold.set()
+    wait(app, lambda: widget.status.text() == "Ready.")
+    assert len(server.calls) == 1
+
+
+def test_questions_are_shown_as_plain_text_and_answered(app):
+    widget, server, _ = make(app, confirm(spec_status="NEEDS_ANSWER", questions=[QUESTION]), confirm())
+    widget.message.setPlainText("a plate with M6 holes")
+    widget.send_button.click()
+    wait(app, lambda: widget.options.count() == 3)
+    assert widget.question.textFormat() == PLAIN and widget.question.text() == QUESTION["text"]
+    widget.options.setCurrentIndex(1)
+    widget.answer_button.click()
+    wait(app, lambda: len(server.calls) == 2)
+    assert server.calls[1][2]["option"] == 1 and server.calls[1][2]["question_id"] == "m6_fit"
+    wait(app, lambda: widget.status.text() == "Ready.")
+    assert widget.question.text() == "No open question." and widget.options.count() == 0
+
+
+def test_broken_edits_are_explained(app):
+    widget, server, _ = make(app, confirm())
+    widget.message.setPlainText("a plate")
+    widget.send_button.click()
+    wait(app, lambda: widget.status.text() == "Ready.")
+    widget.spec_box.setPlainText('{"family": ')
+    widget.edit_button.click()
+    assert "The edited specification is not valid JSON" in widget.log.toPlainText() and len(server.calls) == 1
+
+
+def test_the_server_choice_is_saved(app):
+    settings = Settings("local")
+    widget, server, _ = make(app, confirm(), settings=settings)
+    assert widget.server_box.currentIndex() == 1
+    widget.server_box.setCurrentIndex(0)
+    assert settings.name == "space" and "Server: the Hugging Face Space." in widget.log.toPlainText()
+
+
+def test_code_and_step_after_a_part(app, tmp_path, monkeypatch):
+    widget, _, _ = make(app, confirm(), verified)
+    widget.message.setPlainText("a plate")
+    widget.send_button.click()
+    wait(app, lambda: widget.status.text() == "Ready.")
+    widget.approve_button.click()
+    wait(app, lambda: "revision 1" in widget.log.toPlainText())
+    widget.code_button.click()
+    [dialog] = [item for item in widget.findChildren(QtWidgets.QDialog) if item.isVisible()]
+    [viewer] = dialog.findChildren(QtWidgets.QPlainTextEdit)
+    assert viewer.toPlainText() == "import cadquery as cq\n" and viewer.isReadOnly()
+    dialog.close()
+    target = tmp_path / "out.step"
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *args: (str(target), ""))
+    widget.save_button.click()
+    assert target.read_bytes() == STEP and "Saved out.step." in widget.log.toPlainText()
+
+
+def test_show_panel_docks_one_panel_on_the_right(app, monkeypatch):
+    main = QtWidgets.QMainWindow()
+    params = {}
+
+    class Params:
+        def GetString(self, name, default):
+            return params.get(name, default)
+
+        def SetString(self, name, value):
+            params[name] = value
+
+    fake_app = types.SimpleNamespace(ParamGet=lambda path: Params(), ActiveDocument=None)
+    monkeypatch.setitem(sys.modules, "FreeCAD", fake_app)
+    monkeypatch.setitem(sys.modules, "FreeCADGui", types.SimpleNamespace(getMainWindow=lambda: main))
+    monkeypatch.setitem(sys.modules, "Part", types.SimpleNamespace(read=None))
+    monkeypatch.setattr(panel_module, "PANELS", {})
+    panel_module.show_panel()
+    panel_module.show_panel()
+    docks = main.findChildren(QtWidgets.QDockWidget)
+    assert len(docks) == 1 and main.dockWidgetArea(docks[0]) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea
+    assert isinstance(docks[0].widget(), Panel)

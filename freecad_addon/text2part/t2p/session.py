@@ -1,6 +1,7 @@
 import base64
 import binascii
 import copy
+import json
 import uuid
 from dataclasses import dataclass, field, replace
 
@@ -9,6 +10,11 @@ from t2p.client import ClientError, clean
 
 ACTIONS = ("approve", "edit", "answer", "cancel")
 MAX_MESSAGE = 4000
+MAX_SPEC_BYTES = 64 * 1024
+MAX_DEPTH = 12
+MAX_PROGRAM = 64 * 1024
+MAX_ITEMS = 50
+UNREADABLE = "(unreadable option)"
 STEP_HEADER = b"ISO-10303-21"
 BUSY = "Still working on the previous request. Please wait for it to finish."
 SHAPE = "The server sent an answer in an unexpected shape."
@@ -63,12 +69,47 @@ def dicts(value: object) -> list:
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
+def shallow(value: object, limit: int = MAX_DEPTH) -> bool:
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > limit:
+            return False
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return True
+
+
+def small(value: object, limit: int = MAX_SPEC_BYTES) -> bool:
+    if not shallow(value):
+        return False
+    try:
+        return len(json.dumps(value).encode("utf-8")) <= limit
+    except (TypeError, ValueError, RecursionError):
+        return False
+
+
+def too_many(value: object) -> bool:
+    if not isinstance(value, list):
+        return False
+    options = [item.get("options") for item in value if isinstance(item, dict)]
+    return len(value) > MAX_ITEMS or any(isinstance(item, list) and len(item) > MAX_ITEMS for item in options)
+
+
 def scrub(value: object, secret: str | None) -> object:
     if isinstance(value, str):
         return clean(value, secret)
     if isinstance(value, list):
         return [scrub(item, secret) for item in value]
     return value
+
+
+def options_of(value: object, secret: str | None) -> object:
+    if not isinstance(value, list):
+        return value
+    return [clean(item, secret) if isinstance(item, str) else UNREADABLE for item in value]
 
 
 class Session:
@@ -186,7 +227,7 @@ class Session:
         pending, self.pending = self.pending, None
         try:
             view = self.read(response, pending)
-        except (TypeError, AttributeError, ValueError, KeyError):
+        except Exception:
             view = View("error", [SHAPE], actions=("retry",))
         return self.tidy(view)
 
@@ -199,10 +240,17 @@ class Session:
         if answered != expected and not (phase == "error" and answered is None):
             return View("error", ["The server answered a different request. Send it again."], actions=("retry",))
         if phase == "confirm":
+            parts = (response.get("spec"), response.get("questions"), response.get("issues"))
+            if not all(small(part) for part in parts) or any(too_many(part) for part in parts[1:]):
+                return View("error", [SHAPE], actions=("retry",))
             return self.confirm(response, expected, pending["context"])
         if phase == "done":
             self.waiting = None
             result = response.get("result")
+            if isinstance(result, dict):
+                parts = [result.get(name) for name in ("spec", "report", "issues", "attempts")]
+                if not all(small(part) for part in parts) or too_many(result.get("issues")):
+                    return View("error", [SHAPE], actions=("retry",))
             return self.finish(result if isinstance(result, dict) else {}, pending["context"])
         if phase == "error":
             failure = response.get("error")
@@ -218,7 +266,7 @@ class Session:
         status = status if isinstance(status, str) else None
         spec = response.get("spec")
         questions = [
-            {key: value if key == "id" else scrub(value, self.secret) for key, value in item.items()}
+            {key: value if key == "id" else self.question_field(key, value) for key, value in item.items()}
             for item in dicts(response.get("questions"))
         ]
         issues = [
@@ -239,6 +287,9 @@ class Session:
         self.waiting = {"request_id": request_id, "context": context}
         return View("confirm", lines, spec if isinstance(spec, dict) else None, status, questions, issues, actions)
 
+    def question_field(self, key: str, value: object) -> object:
+        return options_of(value, self.secret) if key == "options" else scrub(value, self.secret)
+
     def server_failure(self, failure: dict) -> View:
         code = failure.get("code")
         line = texts.server_error(code, failure.get("message"), failure.get("retry_after"))
@@ -251,7 +302,8 @@ class Session:
         outcome = result.get("outcome")
         step = decode_step(result.get("step_base64"))
         spec = result.get("spec") if isinstance(result.get("spec"), dict) else None
-        program = result.get("program") if isinstance(result.get("program"), str) else None
+        program = result.get("program")
+        program = program if isinstance(program, str) and len(program.encode("utf-8")) <= MAX_PROGRAM else None
         base = context["base_revision"]
         part = None
         if outcome == "VERIFIED":
