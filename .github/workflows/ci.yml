@@ -40,9 +40,14 @@ jobs:
       - name: Ortam raporu
         run: python -m text2part.envcheck
       - name: Testler
-        run: pytest -ra
+        run: |
+          set -o pipefail
+          pytest -ra 2>&1 | tee pytest.log
         env:
           T2P_REQUIRE_QT: "1"
+      - name: Test hatası notu
+        if: failure()
+        run: python scripts/ci_failure_note.py pytest.log
       - name: Lint
         run: ruff check .
       - name: Biçim
@@ -72,3 +77,4 @@ jobs:
         run: python scripts/stress_rcq.py
       - name: Doğrulama kalibrasyonu
         run: python scripts/calibrate_verify.py
+        

@@ -1,4 +1,5 @@
 import base64
+import gc
 import json
 import os
 import sys
@@ -11,10 +12,11 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if os.environ.get("T2P_REQUIRE_QT"):
-    from PySide6 import QtCore, QtWidgets
+    from PySide6 import QtCore, QtGui, QtWidgets
 else:
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     QtCore = pytest.importorskip("PySide6.QtCore")
+    QtGui = pytest.importorskip("PySide6.QtGui")
 
 from t2p import panel as panel_module  # noqa: E402
 from t2p.panel import CURRENT, NO_PART, PLAIN, Panel  # noqa: E402
@@ -27,6 +29,18 @@ QUESTION = {"id": "m6_fit", "text": "<b>Which</b> fit?<img src=x>", "options": [
 @pytest.fixture(scope="module")
 def app():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def tidy(app):
+    yield
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        widget.close()
+        widget.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
+    app.processEvents()
+    gc.collect()
+    assert QtWidgets.QApplication.topLevelWidgets() == []
 
 
 class Document:
@@ -371,8 +385,8 @@ def test_the_boxes_follow_a_font_that_arrives_after_the_panel_is_built(app):
     scroll.resize(360, 400)
     scroll.show()
     app.processEvents()
-    font = widget.spec_box.font()
-    font.setPointSizeF(font.pointSizeF() * 2)
+    font = widget.font()
+    font.setPixelSize(2 * QtGui.QFontInfo(font).pixelSize())
     for box in (widget.log, widget.spec_box, widget.message):
         box.setFont(font)
     app.processEvents()

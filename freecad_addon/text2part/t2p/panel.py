@@ -25,8 +25,8 @@ PANELS = {}
 class Bridge(QtCore.QObject):
     done = QtCore.Signal(object, object)
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent: object = None):
+        super().__init__(parent)
         self.done.connect(self.deliver)
 
     @QtCore.Slot(object, object)
@@ -82,7 +82,7 @@ class Panel(QtWidgets.QWidget):
     def __init__(self, document: object, settings: object, parent: object = None, call: object = None):
         super().__init__(parent)
         self.setMinimumWidth(280)
-        self.bridge = Bridge()
+        self.bridge = Bridge(self)
         self.started = None
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(1000)
