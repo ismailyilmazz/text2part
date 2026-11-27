@@ -336,13 +336,14 @@ def test_many_document_events_refresh_the_card_once(app, monkeypatch):
 
 def test_the_specification_box_has_room_in_a_short_panel(app):
     widget, _, _ = make(app)
-    widget.show()
+    scroll = panel_module.docked(widget)
+    scroll.show()
     for height in (600, 300):
-        widget.resize(360, height)
+        scroll.resize(360, height)
         app.processEvents()
         lines = widget.spec_box.viewport().height() / widget.spec_box.fontMetrics().lineSpacing()
         assert lines >= panel_module.SPEC_LINES
-    widget.close()
+    scroll.close()
 
 
 def test_a_short_dock_scrolls_instead_of_squeezing_the_card(app):
@@ -358,7 +359,28 @@ def test_a_short_dock_scrolls_instead_of_squeezing_the_card(app):
     button_top = widget.approve_button.parentWidget().mapTo(widget, widget.approve_button.geometry().topLeft()).y()
     assert box_bottom < button_top and scroll.verticalScrollBar().maximum() > 0
     assert isinstance(scroll, QtWidgets.QScrollArea) and scroll.widgetResizable()
-    scroll.resize(360, 640)
+    scroll.resize(360, widget.layout().minimumHeightForWidth(360))
     app.processEvents()
     assert scroll.verticalScrollBar().maximum() == 0
+    scroll.close()
+
+
+def test_the_boxes_follow_a_font_that_arrives_after_the_panel_is_built(app):
+    widget, _, _ = make(app)
+    scroll = panel_module.docked(widget)
+    scroll.resize(360, 400)
+    scroll.show()
+    app.processEvents()
+    font = widget.spec_box.font()
+    font.setPointSizeF(font.pointSizeF() * 2)
+    for box in (widget.log, widget.spec_box, widget.message):
+        box.setFont(font)
+    app.processEvents()
+    app.processEvents()
+    for box, lines in ((widget.log, panel_module.LOG_LINES), (widget.spec_box, panel_module.SPEC_LINES)):
+        assert box.viewport().height() / box.fontMetrics().lineSpacing() >= lines
+    assert widget.message.height() == panel_module.lines_high(widget.message, panel_module.MESSAGE_LINES)
+    scroll.resize(360, 1200)
+    app.processEvents()
+    assert widget.message.height() == panel_module.lines_high(widget.message, panel_module.MESSAGE_LINES)
     scroll.close()

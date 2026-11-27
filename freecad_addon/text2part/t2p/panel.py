@@ -16,8 +16,9 @@ SERVER_LABELS = {"space": "Hugging Face Space", "local": "This computer (127.0.0
 NO_QUESTION = "No open question."
 CURRENT = "This is the current part. Edit it and press 'Send edits' for a new revision, or describe a change below."
 NO_PART = "No part yet. Describe one below, or paste a specification and press 'Send edits'."
-SPEC_LINES = 8
-LOG_LINES = 4
+SPEC_LINES = 6
+LOG_LINES = 3
+MESSAGE_LINES = 3
 PANELS = {}
 
 
@@ -71,13 +72,16 @@ class TextBox(QtWidgets.QPlainTextEdit):
     def sizeHint(self) -> QtCore.QSize:
         return QtCore.QSize(super().sizeHint().width(), lines_high(self, self.lines))
 
+    def minimumSizeHint(self) -> QtCore.QSize:
+        return QtCore.QSize(super().minimumSizeHint().width(), lines_high(self, self.lines))
+
 
 class Panel(QtWidgets.QWidget):
     poked = QtCore.Signal()
 
     def __init__(self, document: object, settings: object, parent: object = None, call: object = None):
         super().__init__(parent)
-        self.setMinimumWidth(320)
+        self.setMinimumWidth(280)
         self.bridge = Bridge()
         self.started = None
         self.timer = QtCore.QTimer(self)
@@ -106,10 +110,7 @@ class Panel(QtWidgets.QWidget):
         self.log = TextBox(LOG_LINES)
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(1000)
-        self.log.setMinimumHeight(lines_high(self.log, LOG_LINES))
         layout.addWidget(self.log, 1)
-        self.status = plain_label("Ready.")
-        layout.addWidget(self.status)
 
         group = QtWidgets.QGroupBox("Specification")
         card = QtWidgets.QVBoxLayout(group)
@@ -117,7 +118,6 @@ class Panel(QtWidgets.QWidget):
         card.addWidget(self.spec_status)
         self.spec_box = TextBox(SPEC_LINES)
         self.spec_box.setFont(fixed_font())
-        self.spec_box.setMinimumHeight(lines_high(self.spec_box, SPEC_LINES))
         card.addWidget(self.spec_box, 1)
         self.question = plain_label(NO_QUESTION)
         card.addWidget(self.question)
@@ -134,7 +134,7 @@ class Panel(QtWidgets.QWidget):
         for index, button in enumerate((self.approve_button, self.edit_button, self.answer_button, self.cancel_button)):
             buttons.addWidget(button, index // 2, index % 2)
         card.addLayout(buttons)
-        layout.addWidget(group, 2)
+        layout.addWidget(group, 3)
 
         tools = QtWidgets.QHBoxLayout()
         self.again_button = QtWidgets.QPushButton("Try again")
@@ -144,15 +144,15 @@ class Panel(QtWidgets.QWidget):
             tools.addWidget(button)
         layout.addLayout(tools)
 
-        self.message = QtWidgets.QPlainTextEdit()
+        self.message = TextBox(MESSAGE_LINES)
         self.message.setPlaceholderText("Describe the part, or the change you want, in English.")
-        self.message.setMaximumHeight(90)
         layout.addWidget(self.message)
         bottom = QtWidgets.QHBoxLayout()
         self.new_part = QtWidgets.QCheckBox("New part")
         self.send_button = QtWidgets.QPushButton("Send")
+        self.status = plain_label("Ready.")
         bottom.addWidget(self.new_part)
-        bottom.addStretch(1)
+        bottom.addWidget(self.status, 1)
         bottom.addWidget(self.send_button)
         layout.addLayout(bottom)
         self.show_question(None)
