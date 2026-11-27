@@ -17,6 +17,7 @@ NO_QUESTION = "No open question."
 CURRENT = "This is the current part. Edit it and press 'Send edits' for a new revision, or describe a change below."
 NO_PART = "No part yet. Describe one below, or paste a specification and press 'Send edits'."
 SPEC_LINES = 8
+LOG_LINES = 4
 PANELS = {}
 
 
@@ -62,6 +63,15 @@ def lines_high(box: QtWidgets.QPlainTextEdit, lines: int) -> int:
     return box.fontMetrics().lineSpacing() * lines + margin
 
 
+class TextBox(QtWidgets.QPlainTextEdit):
+    def __init__(self, lines: int):
+        super().__init__()
+        self.lines = lines
+
+    def sizeHint(self) -> QtCore.QSize:
+        return QtCore.QSize(super().sizeHint().width(), lines_high(self, self.lines))
+
+
 class Panel(QtWidgets.QWidget):
     poked = QtCore.Signal()
 
@@ -93,22 +103,19 @@ class Panel(QtWidgets.QWidget):
         row.addWidget(self.server_box, 1)
         layout.addLayout(row)
 
-        top = QtWidgets.QWidget()
-        upper = QtWidgets.QVBoxLayout(top)
-        upper.setContentsMargins(0, 0, 0, 0)
-        self.log = QtWidgets.QPlainTextEdit()
+        self.log = TextBox(LOG_LINES)
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(1000)
-        self.log.setMinimumHeight(80)
-        upper.addWidget(self.log, 1)
+        self.log.setMinimumHeight(lines_high(self.log, LOG_LINES))
+        layout.addWidget(self.log, 1)
         self.status = plain_label("Ready.")
-        upper.addWidget(self.status)
+        layout.addWidget(self.status)
 
         group = QtWidgets.QGroupBox("Specification")
         card = QtWidgets.QVBoxLayout(group)
         self.spec_status = plain_label("No specification yet.")
         card.addWidget(self.spec_status)
-        self.spec_box = QtWidgets.QPlainTextEdit()
+        self.spec_box = TextBox(SPEC_LINES)
         self.spec_box.setFont(fixed_font())
         self.spec_box.setMinimumHeight(lines_high(self.spec_box, SPEC_LINES))
         card.addWidget(self.spec_box, 1)
@@ -127,13 +134,7 @@ class Panel(QtWidgets.QWidget):
         for index, button in enumerate((self.approve_button, self.edit_button, self.answer_button, self.cancel_button)):
             buttons.addWidget(button, index // 2, index % 2)
         card.addLayout(buttons)
-        self.splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
-        self.splitter.setChildrenCollapsible(False)
-        self.splitter.addWidget(top)
-        self.splitter.addWidget(group)
-        self.splitter.setStretchFactor(0, 1)
-        self.splitter.setStretchFactor(1, 2)
-        layout.addWidget(self.splitter, 1)
+        layout.addWidget(group, 2)
 
         tools = QtWidgets.QHBoxLayout()
         self.again_button = QtWidgets.QPushButton("Try again")
@@ -290,6 +291,14 @@ class Panel(QtWidgets.QWidget):
         return chosen or None
 
 
+def docked(panel: Panel) -> QtWidgets.QScrollArea:
+    scroll = QtWidgets.QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+    scroll.setWidget(panel)
+    return scroll
+
+
 def show_panel() -> None:
     import FreeCAD
     import FreeCADGui
@@ -302,7 +311,7 @@ def show_panel() -> None:
         main = FreeCADGui.getMainWindow()
         dock = QtWidgets.QDockWidget("text2part", main)
         dock.setObjectName("Text2PartPanel")
-        dock.setWidget(Panel(Document(FreeCAD, FreeCADGui, Part), Settings(FreeCAD)))
+        dock.setWidget(docked(Panel(Document(FreeCAD, FreeCADGui, Part), Settings(FreeCAD))))
         main.addDockWidget(QtCore.Qt.DockWidgetArea.RightDockWidgetArea, dock)
         PANELS["dock"] = dock
     dock.show()

@@ -41,6 +41,8 @@ jobs:
         run: python -m text2part.envcheck
       - name: Testler
         run: pytest -ra
+        env:
+          T2P_REQUIRE_QT: "1"
       - name: Lint
         run: ruff check .
       - name: Biçim

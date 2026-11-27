@@ -117,7 +117,7 @@ class Document:
         for kind, name, tip in PROPERTIES:
             item.addProperty(kind, name, GROUP, tip)
             item.setEditorMode(name, 1)
-        setattr(item, "Text2PartSpec", json.dumps(part["spec"], sort_keys=True) if part["spec"] is not None else "")
+        setattr(item, "Text2PartSpec", json.dumps(part["spec"]) if part["spec"] is not None else "")
         setattr(item, "Text2PartRevision", part["revision"] or 0)
         setattr(item, "Text2PartProgram", part["program"] or "")
         setattr(item, "Text2PartStatus", part["status"])

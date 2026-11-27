@@ -116,6 +116,7 @@ def test_a_verified_part_becomes_a_tagged_object_in_one_undo_step():
     [item] = app.ActiveDocument.Objects
     assert item.Label == "text2part r1" and isinstance(item.Shape, Shape)
     assert json.loads(item.Text2PartSpec) == SPEC and item.Text2PartRevision == 1 and not item.Text2PartDraft
+    assert list(json.loads(item.Text2PartSpec)) == list(SPEC)
     assert item.Text2PartStatus == "VERIFIED" and item.Text2PartSession == "s1" and item.Text2PartProgram
     assert set(item.modes.values()) == {1} and len(item.modes) == 6
     assert app.ActiveDocument.log == [("open", "text2part r1"), ("recompute",), ("commit",)]

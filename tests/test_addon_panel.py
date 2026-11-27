@@ -10,8 +10,11 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-QtCore = pytest.importorskip("PySide6.QtCore")
+if os.environ.get("T2P_REQUIRE_QT"):
+    from PySide6 import QtCore, QtWidgets
+else:
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    QtCore = pytest.importorskip("PySide6.QtCore")
 
 from t2p import panel as panel_module  # noqa: E402
 from t2p.panel import CURRENT, NO_PART, PLAIN, Panel  # noqa: E402
@@ -225,7 +228,7 @@ def test_show_panel_docks_one_panel_on_the_right(app, monkeypatch):
     panel_module.show_panel()
     docks = main.findChildren(QtWidgets.QDockWidget)
     assert len(docks) == 1 and main.dockWidgetArea(docks[0]) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea
-    assert isinstance(docks[0].widget(), Panel)
+    assert isinstance(docks[0].widget(), QtWidgets.QScrollArea) and isinstance(docks[0].widget().widget(), Panel)
     assert len(observers) == 1
 
 
@@ -339,7 +342,23 @@ def test_the_specification_box_has_room_in_a_short_panel(app):
         app.processEvents()
         lines = widget.spec_box.viewport().height() / widget.spec_box.fontMetrics().lineSpacing()
         assert lines >= panel_module.SPEC_LINES
-    assert widget.splitter.widget(0).isAncestorOf(widget.log)
-    assert widget.splitter.widget(1).isAncestorOf(widget.spec_box)
-    assert not widget.splitter.childrenCollapsible()
     widget.close()
+
+
+def test_a_short_dock_scrolls_instead_of_squeezing_the_card(app):
+    widget, _, document = make(app)
+    document.change(part(1, 5))
+    wait(app, lambda: widget.spec_status.text() == CURRENT)
+    scroll = panel_module.docked(widget)
+    scroll.resize(360, 400)
+    scroll.show()
+    app.processEvents()
+    box = widget.spec_box.geometry()
+    box_bottom = widget.spec_box.parentWidget().mapTo(widget, box.bottomLeft()).y()
+    button_top = widget.approve_button.parentWidget().mapTo(widget, widget.approve_button.geometry().topLeft()).y()
+    assert box_bottom < button_top and scroll.verticalScrollBar().maximum() > 0
+    assert isinstance(scroll, QtWidgets.QScrollArea) and scroll.widgetResizable()
+    scroll.resize(360, 640)
+    app.processEvents()
+    assert scroll.verticalScrollBar().maximum() == 0
+    scroll.close()
