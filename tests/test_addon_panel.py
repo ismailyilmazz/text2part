@@ -376,7 +376,7 @@ def test_a_short_dock_scrolls_instead_of_squeezing_the_card(app):
     assert isinstance(scroll, QtWidgets.QScrollArea) and scroll.widgetResizable()
     for text in (widget.log, widget.spec_box, widget.message):
         assert text.sizeHint().height() == text.minimumSizeHint().height()
-    scroll.resize(width, widget.heightForWidth(width))
+    scroll.resize(width, widget.heightForWidth(width - scroll.verticalScrollBar().sizeHint().width()))
     app.processEvents()
     assert scroll.verticalScrollBar().maximum() == 0
     scroll.close()
