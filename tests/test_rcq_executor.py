@@ -125,7 +125,10 @@ def test_child_is_started_without_secrets_shell_or_inherited_folder(monkeypatch)
     assert Path(seen["cwd"]).name.startswith("text2part-") and not Path(seen["cwd"]).exists()
     assert LIGHT not in " ".join(seen["command"])
     if sys.platform.startswith("linux"):
-        assert seen["env"] == {} and child_environment() == {}
+        assert seen["env"] == executor.THREAD_LIMITS and child_environment() == executor.THREAD_LIMITS
+    assert (
+        set(executor.THREAD_LIMITS.values()) == {"1"} and executor.THREAD_LIMITS.items() <= child_environment().items()
+    )
     assert not any("TOKEN" in name or "KEY" in name or "SECRET" in name for name in executor.WINDOWS_ENVIRONMENT)
 
 

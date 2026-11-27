@@ -66,10 +66,19 @@ class Execution:
     step: bytes | None = None
 
 
+THREAD_LIMITS = {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+}
+
+
 def child_environment() -> dict:
     if sys.platform.startswith("win"):
-        return {name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}
-    return {}
+        return {**{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}, **THREAD_LIMITS}
+    return dict(THREAD_LIMITS)
 
 
 def failure(code: str, message: str, seconds: float) -> Execution:

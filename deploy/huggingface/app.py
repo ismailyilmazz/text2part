@@ -13,7 +13,7 @@ STATE = Path(tempfile.gettempdir()) / "text2part" / "state.sqlite"
 
 
 def env_report() -> dict:
-    return run_checks()
+    return run_checks(include_worker=True)
 
 
 @spaces.GPU(duration=20)

@@ -31,3 +31,11 @@ def test_measured_size_and_volume():
 def test_cli_exit_code_is_zero():
     result = subprocess.run([sys.executable, "-m", "text2part.envcheck"], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_worker_report_times_the_real_worker():
+    report = run_checks(include_worker=True)["worker"]
+    assert [run["ok"] for run in report["runs"]] == [True, True] and all(run["error"] is None for run in report["runs"])
+    assert all(run["seconds"] > 0 for run in report["runs"]) and report["cpu_count"] >= 1
+    assert report["import_with_thread_limits"]["ok"] and report["import_without_thread_limits"]["ok"]
+    assert set(report["cgroup"]) == {"cpu.max", "memory.max"}
