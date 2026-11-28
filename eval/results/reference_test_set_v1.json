@@ -1,0 +1,234 @@
+{
+ "kind": "reference_upper_bound",
+ "model": "reference",
+ "data_version": "test_set_v1:4315447280ad",
+ "date": "2026-11-28T13:42:22+00:00",
+ "config": {
+  "program": "rcq_source",
+  "commit": "f60c3d0"
+ },
+ "summary": {
+  "cases": 36,
+  "counts": {
+   "VERIFIED": 36
+  }
+ },
+ "cases": [
+  {
+   "case": "t01",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.541
+  },
+  {
+   "case": "t01:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.378
+  },
+  {
+   "case": "t02",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.629
+  },
+  {
+   "case": "t03",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.476
+  },
+  {
+   "case": "t03:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.728
+  },
+  {
+   "case": "t04",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.738
+  },
+  {
+   "case": "t05",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.125
+  },
+  {
+   "case": "t05:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.378
+  },
+  {
+   "case": "t06",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.595
+  },
+  {
+   "case": "t07",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.381
+  },
+  {
+   "case": "t07:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.176
+  },
+  {
+   "case": "t08",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.528
+  },
+  {
+   "case": "t09",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.682
+  },
+  {
+   "case": "t09:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.733
+  },
+  {
+   "case": "t10",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.578
+  },
+  {
+   "case": "t11",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.677
+  },
+  {
+   "case": "t11:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.225
+  },
+  {
+   "case": "t12",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.477
+  },
+  {
+   "case": "t13",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.429
+  },
+  {
+   "case": "t14",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.527
+  },
+  {
+   "case": "t14:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.631
+  },
+  {
+   "case": "t15",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 3.035
+  },
+  {
+   "case": "t16",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.536
+  },
+  {
+   "case": "t17",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.728
+  },
+  {
+   "case": "t17:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.477
+  },
+  {
+   "case": "t18",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.808
+  },
+  {
+   "case": "t19",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.276
+  },
+  {
+   "case": "t20",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.485
+  },
+  {
+   "case": "t20:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.63
+  },
+  {
+   "case": "t21",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.829
+  },
+  {
+   "case": "t22",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.887
+  },
+  {
+   "case": "t23",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.65
+  },
+  {
+   "case": "t24",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.728
+  },
+  {
+   "case": "t24:follow_up",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.479
+  },
+  {
+   "case": "t25",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.585
+  },
+  {
+   "case": "t26",
+   "status": "VERIFIED",
+   "code": "",
+   "seconds": 2.68
+  }
+ ]
+}
