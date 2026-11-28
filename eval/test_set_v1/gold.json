@@ -1,0 +1,1260 @@
+{
+ "t01": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 140,
+    "width": 90,
+    "height": 35
+   },
+   "holes": [
+    {
+     "diameter": 6.8,
+     "depth": 20,
+     "placement": {
+      "kind": "corners",
+      "inset": 18
+     },
+     "thread": "M8"
+    }
+   ],
+   "manufacturing_tolerance": "m"
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "block",
+    "body": {
+     "length": 140,
+     "width": 90,
+     "height": 35
+    },
+    "holes": [
+     {
+      "diameter": 6.8,
+      "depth": 25,
+      "placement": {
+       "kind": "corners",
+       "inset": 18
+      },
+      "thread": "M8"
+     }
+    ],
+    "manufacturing_tolerance": "m"
+   }
+  }
+ },
+ "t02": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 100,
+    "width": 80,
+    "height": 8
+   },
+   "corner_radius": 10,
+   "holes": [
+    {
+     "diameter": 6.6,
+     "depth": "through",
+     "placement": {
+      "kind": "corners",
+      "inset": 15
+     }
+    }
+   ]
+  }
+ },
+ "t03": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 110,
+    "width": 75,
+    "height": 14
+   },
+   "corner_radius": 8,
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 86,
+     "width": 51,
+     "depth": 9,
+     "corner_radius": 4
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 110,
+     "width": 75,
+     "height": 14
+    },
+    "corner_radius": 8,
+    "pockets": [
+     {
+      "center": [
+       0,
+       0
+      ],
+      "length": 86,
+      "width": 51,
+      "depth": 11,
+      "corner_radius": 4
+     }
+    ]
+   }
+  }
+ },
+ "t04": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 220,
+    "width": 40,
+    "height": 18
+   },
+   "holes": [
+    {
+     "diameter": 6,
+     "depth": 12,
+     "placement": {
+      "kind": "grid",
+      "nx": 5,
+      "ny": 1,
+      "pitch_x": 45,
+      "pitch_y": 0
+     }
+    }
+   ],
+   "manufacturing_tolerance": "f"
+  }
+ },
+ "t05": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 160,
+    "width": 120,
+    "height": 6
+   },
+   "holes": [
+    {
+     "diameter": 5,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 4,
+      "ny": 3,
+      "pitch_x": 35,
+      "pitch_y": 40,
+      "center": [
+       -2.5,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 160,
+     "width": 120,
+     "height": 6
+    },
+    "holes": [
+     {
+      "diameter": 6.5,
+      "depth": "through",
+      "placement": {
+       "kind": "grid",
+       "nx": 4,
+       "ny": 3,
+       "pitch_x": 35,
+       "pitch_y": 40,
+       "center": [
+        -2.5,
+        0
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ "t06": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 240,
+    "width": 150,
+    "height": 28
+   },
+   "holes": [
+    {
+     "diameter": 10,
+     "depth": 15,
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        -90,
+        0
+       ],
+       [
+        90,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 100,
+     "width": 60,
+     "depth": 10
+    }
+   ]
+  }
+ },
+ "t07": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 180,
+    "width": 32,
+    "height": 10
+   },
+   "holes": [
+    {
+     "diameter": 5.3,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 4,
+      "ny": 1,
+      "pitch_x": 45,
+      "pitch_y": 0
+     }
+    }
+   ],
+   "manufacturing_tolerance": "c"
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 180,
+     "width": 32,
+     "height": 10
+    },
+    "holes": [
+     {
+      "diameter": 5.8,
+      "depth": "through",
+      "placement": {
+       "kind": "grid",
+       "nx": 4,
+       "ny": 1,
+       "pitch_x": 45,
+       "pitch_y": 0
+      }
+     }
+    ],
+    "manufacturing_tolerance": "c"
+   }
+  }
+ },
+ "t08": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 200,
+    "width": 100,
+    "height": 45
+   },
+   "holes": [
+    {
+     "diameter": 8.5,
+     "depth": 25,
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        -60,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     },
+     "thread": "M10"
+    },
+    {
+     "diameter": 16,
+     "depth": "through",
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "t09": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 95,
+    "width": 65,
+    "height": 12
+   },
+   "corner_radius": 6,
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 75,
+     "width": 45,
+     "depth": 7,
+     "corner_radius": 3
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 95,
+     "width": 65,
+     "height": 12
+    },
+    "corner_radius": 10,
+    "pockets": [
+     {
+      "center": [
+       0,
+       0
+      ],
+      "length": 75,
+      "width": 45,
+      "depth": 7,
+      "corner_radius": 3
+     }
+    ]
+   }
+  }
+ },
+ "t10": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 150,
+    "width": 150,
+    "height": 8
+   },
+   "holes": [
+    {
+     "diameter": 4.5,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 3,
+      "ny": 3,
+      "pitch_x": 40,
+      "pitch_y": 40
+     }
+    }
+   ]
+  }
+ },
+ "t11": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 130,
+    "width": 85,
+    "height": 15
+   },
+   "pockets": [
+    {
+     "center": [
+      -20,
+      0
+     ],
+     "length": 50,
+     "width": 35,
+     "depth": 6
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 130,
+     "width": 85,
+     "height": 15
+    },
+    "pockets": [
+     {
+      "center": [
+       -5,
+       0
+      ],
+      "length": 50,
+      "width": 35,
+      "depth": 6
+     }
+    ]
+   }
+  }
+ },
+ "t12": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 260,
+    "width": 50,
+    "height": 30
+   },
+   "holes": [
+    {
+     "diameter": 8,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 6,
+      "ny": 1,
+      "pitch_x": 42,
+      "pitch_y": 0
+     }
+    }
+   ]
+  }
+ },
+ "t13": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 170,
+    "width": 110,
+    "height": 40
+   },
+   "holes": [
+    {
+     "diameter": 5.0,
+     "depth": 18,
+     "placement": {
+      "kind": "corners",
+      "inset": 15
+     },
+     "thread": "M6"
+    }
+   ],
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 80,
+     "width": 50,
+     "depth": 12,
+     "corner_radius": 5
+    }
+   ]
+  }
+ },
+ "t14": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 90,
+    "width": 90,
+    "height": 6
+   },
+   "holes": [
+    {
+     "diameter": 24,
+     "depth": "through",
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "diameter": 10.0,
+     "depth": "through",
+     "placement": {
+      "kind": "corners",
+      "inset": 14
+     }
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 90,
+     "width": 90,
+     "height": 6
+    },
+    "holes": [
+     {
+      "diameter": 32,
+      "depth": "through",
+      "placement": {
+       "kind": "explicit",
+       "centers": [
+        [
+         0,
+         0
+        ]
+       ]
+      }
+     },
+     {
+      "diameter": 10.0,
+      "depth": "through",
+      "placement": {
+       "kind": "corners",
+       "inset": 14
+      }
+     }
+    ]
+   }
+  }
+ },
+ "t15": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 280,
+    "width": 210,
+    "height": 5
+   },
+   "holes": [
+    {
+     "diameter": 6,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 5,
+      "ny": 4,
+      "pitch_x": 50,
+      "pitch_y": 50
+     }
+    }
+   ]
+  }
+ },
+ "t16": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 125,
+    "width": 95,
+    "height": 16
+   },
+   "corner_radius": 12,
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 70,
+     "width": 45,
+     "depth": 8,
+     "corner_radius": 6
+    }
+   ]
+  }
+ },
+ "t17": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 250,
+    "width": 35,
+    "height": 12
+   },
+   "holes": [
+    {
+     "diameter": 7,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 5,
+      "ny": 1,
+      "pitch_x": 47.5,
+      "pitch_y": 0
+     }
+    }
+   ],
+   "manufacturing_tolerance": "m"
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "plate",
+    "body": {
+     "length": 250,
+     "width": 35,
+     "height": 15
+    },
+    "holes": [
+     {
+      "diameter": 7,
+      "depth": "through",
+      "placement": {
+       "kind": "grid",
+       "nx": 5,
+       "ny": 1,
+       "pitch_x": 47.5,
+       "pitch_y": 0
+      }
+     }
+    ],
+    "manufacturing_tolerance": "m"
+   }
+  }
+ },
+ "t18": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 190,
+    "width": 140,
+    "height": 25
+   },
+   "holes": [
+    {
+     "diameter": 10,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 3,
+      "ny": 2,
+      "pitch_x": 55,
+      "pitch_y": 60
+     }
+    }
+   ]
+  }
+ },
+ "t19": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 115,
+    "width": 70,
+    "height": 22
+   },
+   "holes": [
+    {
+     "diameter": 13.5,
+     "depth": "through",
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        -32.5,
+        0
+       ],
+       [
+        32.5,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "t20": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 150,
+    "width": 100,
+    "height": 20
+   },
+   "holes": [
+    {
+     "diameter": 8,
+     "depth": 12,
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        40,
+        -20
+       ],
+       [
+        40,
+        20
+       ]
+      ]
+     }
+    }
+   ],
+   "pockets": [
+    {
+     "center": [
+      -30,
+      0
+     ],
+     "length": 50,
+     "width": 60,
+     "depth": 8
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "block",
+    "body": {
+     "length": 150,
+     "width": 100,
+     "height": 20
+    },
+    "holes": [
+     {
+      "diameter": 8,
+      "depth": 12,
+      "placement": {
+       "kind": "explicit",
+       "centers": [
+        [
+         40,
+         -20
+        ],
+        [
+         40,
+         20
+        ]
+       ]
+      }
+     }
+    ],
+    "pockets": [
+     {
+      "center": [
+       -30,
+       0
+      ],
+      "length": 50,
+      "width": 60,
+      "depth": 8,
+      "corner_radius": 4
+     }
+    ]
+   }
+  }
+ },
+ "t21": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 85,
+    "width": 55,
+    "height": 10
+   },
+   "corner_radius": 5,
+   "holes": [
+    {
+     "diameter": 6.5,
+     "depth": "through",
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "diameter": 4,
+     "depth": 5,
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        -15,
+        0
+       ],
+       [
+        15,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "t22": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 135,
+    "width": 60,
+    "height": 14
+   },
+   "holes": [
+    {
+     "diameter": 5.0,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 3,
+      "ny": 1,
+      "pitch_x": 42.5,
+      "pitch_y": 0
+     },
+     "thread": "M6"
+    }
+   ],
+   "manufacturing_tolerance": "f"
+  }
+ },
+ "t23": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 180,
+    "width": 95,
+    "height": 25
+   },
+   "holes": [
+    {
+     "diameter": 12,
+     "depth": 14,
+     "placement": {
+      "kind": "corners",
+      "inset": 22
+     }
+    }
+   ]
+  }
+ },
+ "t24": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 105,
+    "width": 105,
+    "height": 15
+   },
+   "corner_radius": 10,
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 81,
+     "width": 81,
+     "depth": 6,
+     "corner_radius": 5
+    }
+   ]
+  },
+  "follow_up": {
+   "status": "VALID",
+   "spec": {
+    "schema_version": "1.0",
+    "units": "mm",
+    "family": "block",
+    "body": {
+     "length": 105,
+     "width": 105,
+     "height": 20
+    },
+    "corner_radius": 10,
+    "pockets": [
+     {
+      "center": [
+       0,
+       0
+      ],
+      "length": 81,
+      "width": 81,
+      "depth": 6,
+      "corner_radius": 5
+     }
+    ]
+   }
+  }
+ },
+ "t25": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "block",
+   "body": {
+    "length": 210,
+    "width": 160,
+    "height": 24
+   },
+   "holes": [
+    {
+     "diameter": 6.8,
+     "depth": 16,
+     "placement": {
+      "kind": "grid",
+      "nx": 4,
+      "ny": 3,
+      "pitch_x": 45,
+      "pitch_y": 45
+     },
+     "thread": "M8"
+    }
+   ]
+  }
+ },
+ "t26": {
+  "status": "VALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 195,
+    "width": 28,
+    "height": 9
+   },
+   "holes": [
+    {
+     "diameter": 5.5,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 5,
+      "ny": 1,
+      "pitch_x": 40,
+      "pitch_y": 0
+     }
+    }
+   ]
+  }
+ },
+ "t27": {
+  "status": "NEEDS_ANSWER",
+  "missing": [
+   "body.height"
+  ]
+ },
+ "t28": {
+  "status": "NEEDS_ANSWER",
+  "missing": [
+   "holes.0.diameter"
+  ]
+ },
+ "t29": {
+  "status": "NEEDS_ANSWER",
+  "missing": [
+   "holes.0.placement"
+  ]
+ },
+ "t30": {
+  "status": "NEEDS_ANSWER",
+  "missing": [
+   "holes.0.depth"
+  ]
+ },
+ "t31": {
+  "status": "NEEDS_ANSWER",
+  "missing": [
+   "pockets.0.depth"
+  ]
+ },
+ "t32": {
+  "status": "NEEDS_ANSWER",
+  "missing": [
+   "holes.0.placement"
+  ]
+ },
+ "t33": {
+  "status": "INVALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 110,
+    "width": 80,
+    "height": 10
+   },
+   "holes": [
+    {
+     "diameter": 12,
+     "depth": 16,
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "codes": [
+   "R3"
+  ]
+ },
+ "t34": {
+  "status": "INVALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 100,
+    "width": 60,
+    "height": 10
+   },
+   "holes": [
+    {
+     "diameter": 20,
+     "depth": "through",
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        -8,
+        0
+       ],
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "codes": [
+   "R2"
+  ]
+ },
+ "t35": {
+  "status": "INVALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 90,
+    "width": 70,
+    "height": 15
+   },
+   "pockets": [
+    {
+     "center": [
+      0,
+      0
+     ],
+     "length": 100,
+     "width": 50,
+     "depth": 6
+    }
+   ]
+  },
+  "codes": [
+   "R4"
+  ]
+ },
+ "t36": {
+  "status": "INVALID",
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 140,
+    "width": 25,
+    "height": 8
+   },
+   "holes": [
+    {
+     "diameter": 30,
+     "depth": "through",
+     "placement": {
+      "kind": "explicit",
+      "centers": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "codes": [
+   "R1"
+  ]
+ },
+ "t37": {
+  "status": "UNSUPPORTED",
+  "features": [
+   "chamfer",
+   "countersink"
+  ]
+ },
+ "t38": {
+  "status": "UNSUPPORTED",
+  "features": [
+   "side_hole",
+   "slot"
+  ]
+ },
+ "t39": {
+  "status": "UNSUPPORTED",
+  "features": [
+   "boss",
+   "hole_in_pocket"
+  ]
+ },
+ "t40": {
+  "status": "UNSUPPORTED",
+  "features": [
+   "inch_units",
+   "non_rectangular_outline",
+   "text"
+  ]
+ }
+}
