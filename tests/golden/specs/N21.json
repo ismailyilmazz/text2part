@@ -1,0 +1,35 @@
+{
+ "id": "N21",
+ "description": "Grid with three holes in X but zero pitch_x",
+ "proposal": {
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 80,
+    "width": 30,
+    "height": 6
+   },
+   "holes": [
+    {
+     "diameter": 5,
+     "depth": "through",
+     "placement": {
+      "kind": "grid",
+      "nx": 3,
+      "ny": 1,
+      "pitch_x": 0,
+      "pitch_y": 0
+     }
+    }
+   ]
+  }
+ },
+ "expected": {
+  "status": "INVALID",
+  "codes": [
+   "SCHEMA"
+  ]
+ }
+}

@@ -1,7 +1,7 @@
 import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer, model_validator
 
 SCHEMA_VERSION = "1.0"
 MIN_SIZE = 0.5
@@ -36,6 +36,19 @@ ISO_273 = {
     "M12": (13.0, 13.5, 14.5),
 }
 FITS = ("fine", "medium", "coarse")
+TAP_DRILL = {
+    "M1.6": 1.25,
+    "M2": 1.6,
+    "M2.5": 2.05,
+    "M3": 2.5,
+    "M4": 3.3,
+    "M5": 4.2,
+    "M6": 5.0,
+    "M8": 6.8,
+    "M10": 8.5,
+    "M12": 10.2,
+}
+MetricSize = Literal["M1.6", "M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10", "M12"]
 
 
 class Model(BaseModel):
@@ -62,15 +75,48 @@ class Grid(Model):
     kind: Literal["grid"]
     nx: Count
     ny: Count
-    pitch_x: Positive
-    pitch_y: Positive
+    pitch_x: NonNegative
+    pitch_y: NonNegative
     center: Point = (0.0, 0.0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def single_row(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        fixed = dict(data)
+        for count, pitch in (("nx", "pitch_x"), ("ny", "pitch_y")):
+            if type(fixed.get(count)) is int and fixed[count] == 1:
+                fixed[pitch] = 0.0
+        return fixed
+
+    @model_validator(mode="after")
+    def spaced(self) -> "Grid":
+        for count, pitch, name in ((self.nx, self.pitch_x, "pitch_x"), (self.ny, self.pitch_y, "pitch_y")):
+            if count > 1 and pitch <= 0:
+                raise ValueError(f"{name} must be greater than 0 when that direction has more than one hole")
+        return self
 
 
 class HoleGroup(Model):
     diameter: Annotated[float, Field(strict=True, ge=MIN_SIZE, le=MAX_HOLE_DIAMETER)]
     depth: Positive | Literal["through"]
     placement: Annotated[ExplicitCenters | Corners | Grid, Field(discriminator="kind")]
+    thread: MetricSize | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def tap_drill(cls, data: object) -> object:
+        if isinstance(data, dict) and isinstance(data.get("thread"), str) and data["thread"] in TAP_DRILL:
+            return {**data, "diameter": TAP_DRILL[data["thread"]]}
+        return data
+
+    @model_serializer(mode="wrap")
+    def without_empty_thread(self, handler: object) -> dict:
+        data = handler(self)
+        if data.get("thread") is None:
+            data.pop("thread", None)
+        return data
 
 
 class Pocket(Model):
@@ -123,7 +169,7 @@ class Effect(Model):
 
 
 class Fastener(Model):
-    size: Literal["M1.6", "M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10", "M12"]
+    size: MetricSize
     paths: Annotated[tuple[EffectPath, ...], Field(min_length=1, max_length=4)]
 
 

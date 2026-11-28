@@ -8,6 +8,7 @@ from text2part.core.spec import (
     ISO_273,
     MAX_ISSUES,
     MIN_WALL,
+    TAP_DRILL,
     Spec,
     check_proposal,
     check_spec,
@@ -30,6 +31,7 @@ HAND_VOLUMES = {
     "P6": 60 * 40 * 15 - (30 * 20 - (4 - math.pi) * 3**2) * 5 - 4 * math.pi * 2.5**2 * 15,
     "P7": 120 * 20 * 4 - 5 * math.pi * 2**2 * 4,
     "P8": 60 * 40 * 5 - math.pi * 10**2 * 5,
+    "P9": 80 * 30 * 6 - 4 * math.pi * 2.1**2 * 6,
 }
 
 
@@ -56,7 +58,7 @@ def codes(report):
 
 
 def test_golden_set_is_complete():
-    assert len(POSITIVE) == 8
+    assert len(POSITIVE) == 9
     assert len(NEGATIVE) >= 12
     assert set(HAND_VOLUMES) == set(POSITIVE)
 
@@ -353,3 +355,58 @@ def test_bad_fastener_questions_are_invalid(extra):
 def test_odd_fastener_shapes_are_invalid_not_errors(fastener, extra):
     report = check_proposal(fastener_question(fastener=fastener, **extra))
     assert report.status == "INVALID"
+
+
+def grid(nx, ny, pitch_x, pitch_y):
+    return {
+        "diameter": 4,
+        "depth": "through",
+        "placement": {"kind": "grid", "nx": nx, "ny": ny, "pitch_x": pitch_x, "pitch_y": pitch_y},
+    }
+
+
+@pytest.mark.parametrize("unused", [0, 7, 0.5, 300])
+def test_a_single_row_is_stored_with_a_zero_pitch_whatever_was_written(unused):
+    row = check_proposal({"spec": plate(holes=[grid(4, 1, 12, unused)])})
+    column = check_proposal({"spec": plate(holes=[grid(1, 3, unused, 10)])})
+    assert row.status == column.status == "VALID"
+    assert row.spec.holes[0].placement.pitch_y == 0.0 and column.spec.holes[0].placement.pitch_x == 0.0
+    assert sorted((h.x, h.y) for h in row.holes) == [(-18.0, 0.0), (-6.0, 0.0), (6.0, 0.0), (18.0, 0.0)]
+    assert row.spec == check_proposal({"spec": plate(holes=[grid(4, 1, 12, 0)])}).spec
+
+
+@pytest.mark.parametrize("pitches", [(0, 5), (5, 0)])
+def test_a_zero_pitch_with_more_than_one_hole_is_invalid(pitches):
+    report = check_proposal({"spec": plate(holes=[grid(2, 2, *pitches)])})
+    assert report.status == "INVALID" and codes(report) == ["SCHEMA"]
+    assert "must be greater than 0" in report.issues[0].message
+
+
+@pytest.mark.parametrize("size", sorted(TAP_DRILL))
+def test_a_tapped_hole_takes_the_tap_drill_diameter(size):
+    for written in ({"diameter": 6}, {"diameter": 0.5}, {}):
+        hole = {**written, "depth": 3, "thread": size, "placement": {"kind": "explicit", "centers": [[0, 0]]}}
+        report = check_proposal({"spec": plate(holes=[hole])})
+        assert report.status == "VALID", [issue.message for issue in report.issues]
+        assert report.spec.holes[0].diameter == TAP_DRILL[size] and report.spec.holes[0].thread == size
+
+
+def test_tap_drill_sizes_are_smaller_than_the_bolt_and_its_clearance():
+    assert set(TAP_DRILL) == set(ISO_273)
+    for size, drill in TAP_DRILL.items():
+        assert drill < float(size[1:]) < ISO_273[size][0]
+
+
+def test_only_tapped_holes_carry_a_thread_field():
+    report = check_proposal({"spec": plate(holes=[through(6, (0, 0))])})
+    assert "thread" not in report.spec.model_dump(mode="json")["holes"][0]
+    tapped = dict(through(6, (0, 0)), thread="M6")
+    dumped = check_proposal({"spec": plate(holes=[tapped])}).spec.model_dump(mode="json")["holes"][0]
+    assert dumped["thread"] == "M6" and dumped["diameter"] == 5.0
+
+
+@pytest.mark.parametrize("bad", ["M7", "m6", "M6x0.75", 6, None])
+def test_an_unknown_thread_is_rejected(bad):
+    hole = dict(through(6, (0, 0)), thread=bad)
+    report = check_proposal({"spec": plate(holes=[hole])})
+    assert (report.status, codes(report)) == (("VALID", []) if bad is None else ("INVALID", ["SCHEMA"]))

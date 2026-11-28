@@ -560,3 +560,24 @@ def test_pressing_a_card_button_on_a_finished_part_says_what_to_do():
         "Nothing is waiting for approval. Write the change below and press Send, "
         "or edit the specification and press 'Send edits'."
     ]
+
+
+def test_a_part_with_tapped_holes_says_the_thread_is_not_modelled():
+    tapped = {
+        **SPEC,
+        "holes": [
+            {
+                "diameter": 5.0,
+                "depth": "through",
+                "thread": "M6",
+                "placement": {"kind": "explicit", "centers": [[0, 0]]},
+            }
+        ],
+    }
+    for outcome, extra in (("VERIFIED", {"revision": 1, "step_base64": STEP64}), ("UNVERIFIED", {}), ("FAIL", {})):
+        state = session()
+        _, payload = state.ask("a plate with an M6 tapped hole")
+        state.accept(confirm(payload["request_id"]))
+        state.decide("approve")
+        view = state.accept(done(payload["request_id"], outcome, **{**extra, "spec": tapped}))
+        assert view.lines[-1] == "Tapped holes are drilled at tap-drill size; the thread itself is not modelled."

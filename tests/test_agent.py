@@ -606,4 +606,6 @@ def test_prompt_examples_are_valid_and_not_golden_parts():
         golden = check_proposal(json.loads(path.read_text(encoding="utf-8"))["proposal"]).spec
         assert golden not in examples
     assert "M6 6.4/6.6/7.0" in prompts.SPEC_RULES
+    assert "M6 5, M8 6.8" in prompts.SPEC_RULES and '"thread"' in prompts.SPEC_RULES
+    assert "the pitch in that direction is 0" in prompts.SPEC_RULES
     assert rcq_source(examples[1]) in prompts.CODE_RULES

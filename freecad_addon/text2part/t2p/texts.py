@@ -137,6 +137,15 @@ def issue_lines(result: dict) -> list:
     return [f"- {first_line(issue)}" for issue in issues[:MAX_ISSUES] if first_line(issue)]
 
 
+THREAD_NOTE = "Tapped holes are drilled at tap-drill size; the thread itself is not modelled."
+
+
+def thread_note(spec: object) -> str:
+    holes = spec.get("holes") if isinstance(spec, dict) else None
+    tapped = isinstance(holes, list) and any(isinstance(hole, dict) and hole.get("thread") for hole in holes)
+    return THREAD_NOTE if tapped else ""
+
+
 def attempt_summary(result: dict) -> str:
     attempts = result.get("attempts")
     if not isinstance(attempts, list) or len(attempts) <= 1:

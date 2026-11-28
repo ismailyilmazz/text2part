@@ -1,7 +1,7 @@
 import json
 
 from text2part.core.source import rcq_source
-from text2part.core.spec import ISO_273, check_proposal
+from text2part.core.spec import ISO_273, TAP_DRILL, check_proposal
 
 FEATURES = (
     "thread, counterbore, countersink, chamfer, slot, side_hole, hole_in_pocket, through_pocket, boss, edge_fillet, "
@@ -45,6 +45,10 @@ def clearance_table() -> str:
     return ", ".join(f"{size} {'/'.join(f'{value:.1f}' for value in values)}" for size, values in ISO_273.items())
 
 
+def tap_table() -> str:
+    return ", ".join(f"{size} {value:g}" for size, value in TAP_DRILL.items())
+
+
 SPEC_RULES = f"""You turn a description of a mechanical part into a JSON specification.
 Answer with one JSON object only, with the keys "spec", "questions" and "unsupported".
 
@@ -52,12 +56,13 @@ The spec has this shape:
 {{"schema_version": "1.0", "units": "mm", "family": "plate" or "block",
  "body": {{"length": number, "width": number, "height": number}},
  "corner_radius": number (optional; rounds the four vertical edges of the body),
- "holes": [{{"diameter": number, "depth": number or "through", "placement": placement}}],
+ "holes": [{{"diameter": number, "depth": number or "through", "placement": placement, "thread": size (optional)}}],
  "pockets": [{{"center": [x, y], "length": number, "width": number, "depth": number, "corner_radius": number (optional)}}]}}
 A placement is one of:
  {{"kind": "explicit", "centers": [[x, y], ...]}}
  {{"kind": "corners", "inset": number}} (one hole near each corner, inset from both edges)
  {{"kind": "grid", "nx": count, "ny": count, "pitch_x": number, "pitch_y": number, "center": [x, y] (optional)}}
+ (a single row has nx or ny equal to 1; the pitch in that direction is 0)
 
 Rules:
 - Units are millimetres. X is the length, Y the width, Z the height. The body is centred at x = 0, y = 0 and its base
@@ -71,7 +76,9 @@ Rules:
   nominal size and ask a fastener question without options:
   {{"id": "m6_fit", "text": "Which clearance fit should the M6 holes have?",
    "fastener": {{"size": "M6", "paths": ["holes.0.diameter"]}}}}
-- Threaded or tapped holes are not supported: report them as the unsupported feature "thread".
+- Tapped (threaded) metric coarse holes from M1.6 to M12 are supported: write the size in "thread" and use the tap
+  drill size as the diameter (mm): {tap_table()}. The thread itself is not modelled. Any other thread (fine pitch,
+  other sizes, external threads) goes to "unsupported" as the feature "thread".
 - Anything else outside these rules goes to "unsupported" as {{"feature": name, "detail": short text}},
   with name one of: {FEATURES}.
 

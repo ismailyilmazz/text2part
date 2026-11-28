@@ -363,6 +363,9 @@ class Session:
         summary = texts.attempt_summary(result)
         if summary and outcome in ("VERIFIED", "UNVERIFIED", "FAIL"):
             lines.append(summary)
+        note = texts.thread_note(spec)
+        if note and outcome in ("VERIFIED", "UNVERIFIED", "FAIL"):
+            lines.append(note)
         return View("done", lines, spec, part=part)
 
     def draw(self, step, spec, program, revision, status, draft, label) -> dict:

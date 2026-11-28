@@ -1,0 +1,52 @@
+{
+ "id": "P9",
+ "description": "Plate 80x30x6 with a single row of four M5 tapped through holes, pitch 18; the unused pitch_y is written as 7",
+ "proposal": {
+  "spec": {
+   "schema_version": "1.0",
+   "units": "mm",
+   "family": "plate",
+   "body": {
+    "length": 80,
+    "width": 30,
+    "height": 6
+   },
+   "holes": [
+    {
+     "diameter": 5,
+     "depth": "through",
+     "thread": "M5",
+     "placement": {
+      "kind": "grid",
+      "nx": 4,
+      "ny": 1,
+      "pitch_x": 18,
+      "pitch_y": 7
+     }
+    }
+   ]
+  }
+ },
+ "expected": {
+  "status": "VALID",
+  "codes": [],
+  "hole_centers": [
+   [
+    -27,
+    0
+   ],
+   [
+    -9,
+    0
+   ],
+   [
+    9,
+    0
+   ],
+   [
+    27,
+    0
+   ]
+  ]
+ }
+}
