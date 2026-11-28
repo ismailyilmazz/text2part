@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from scripts.run_space_eval import main
-from text2part.agent.models import ScriptedModel
+from text2part.agent.models import ModelError, ScriptedModel
 from text2part.core.source import rcq_source
 from text2part.core.spec import check_proposal
 from text2part.evaluation.data import load_cases
@@ -54,15 +54,21 @@ def test_questions_invalid_parts_and_errors_are_scored_by_status():
     assert spec_row("t27", CASES["t27"].gold, confirm("NEEDS_ANSWER", {}))["correct"]
     assert not spec_row("t27", CASES["t27"].gold, confirm("VALID", {}))["correct"]
     assert spec_row("t33", CASES["t33"].gold, confirm("INVALID", {}))["correct"]
-    row = spec_row("t33", CASES["t33"].gold, {"phase": "error", "code": "quota_exceeded"})
+    row = spec_row("t33", CASES["t33"].gold, {"phase": "error", "code": "unreachable", "message": "no route"})
     assert row == {
         "case": "t33",
         "expected": "INVALID",
         "status": "ERROR",
         "model_calls": None,
-        "error": "quota_exceeded",
+        "error": "unreachable",
+        "message": "no route",
         "correct": False,
     }
+    server = {"phase": "error", "error": {"code": "quota_exceeded", "message": "HTTP 429", "retry_after": 60}}
+    assert (spec_row("t33", CASES["t33"].gold, server)["error"], code_row("t01", server)["error"]) == (
+        "quota_exceeded",
+        "quota_exceeded",
+    )
 
 
 def test_unsupported_features_are_found_in_the_list_or_the_issue_text():
@@ -173,3 +179,14 @@ def test_the_whole_exam_runs_against_a_local_server_and_resumes(tmp_path, local_
     assert (model.count("SPEC"), model.count("EDIT"), model.count("CODE")) == (2, 1, 2)
     assert main(arguments) == 0
     assert model.count() == 5 and len(log.read_text(encoding="utf-8").splitlines()) == 5
+
+
+def test_the_exam_stops_at_a_quota_error_and_keeps_what_it_has(tmp_path, local_space):
+    model = ScriptedModel({"SPEC": [ModelError("quota_exceeded", "HTTP 429", 3600)]})
+    log, out = tmp_path / "log.jsonl", tmp_path / "result.json"
+    arguments = ["--space", local_space(model), "--data", str(small_set(tmp_path, ("t01", "t02"))), "--log", str(log)]
+    arguments += ["--out", str(out), "--model", "scripted", "--space-commit", "test"]
+    assert main(arguments) == 1
+    rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert [(row["kind"], row["case"], row["error"]) for row in rows] == [("spec", "t01", "quota_exceeded")]
+    assert model.count() == 1 and json.loads(out.read_text(encoding="utf-8"))["summary"]["spec"]["cases"] == 1

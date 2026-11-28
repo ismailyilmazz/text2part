@@ -8,6 +8,14 @@ BUDGETS = (0, 1, 2, 3)
 FEATURES = get_args(UnsupportedName)
 
 
+def error_of(response: dict) -> dict:
+    details = response.get("error") if isinstance(response.get("error"), dict) else {}
+    return {
+        "error": details.get("code") or response.get("code") or "error",
+        "message": str(details.get("message") or response.get("message") or "")[:300],
+    }
+
+
 def status_of(response: dict) -> str:
     phase = response.get("phase")
     if phase == "confirm":
@@ -34,9 +42,7 @@ def spec_row(case_id: str, gold: dict, response: dict) -> dict:
         "model_calls": response.get("model_calls"),
     }
     if status == "ERROR":
-        row["error"] = response.get("code") or "error"
-        row["correct"] = False
-        return row
+        return {**row, **error_of(response), "correct": False}
     if gold["status"] == "VALID":
         parts = compare(response.get("spec") if status == "VALID" else None, gold["spec"])
         row["parts"] = parts
@@ -62,7 +68,7 @@ def code_row(case_id: str, response: dict) -> dict:
         "attempts": statuses,
         "model_calls": response.get("model_calls"),
         "budgets": {str(budget): first is not None and first <= budget + 1 for budget in BUDGETS},
-        **({"error": response.get("code") or "error"} if status == "ERROR" else {}),
+        **(error_of(response) if status == "ERROR" else {}),
     }
 
 

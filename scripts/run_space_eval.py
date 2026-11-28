@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from text2part.evaluation.reference import result_file  # noqa: E402
 from text2part.evaluation.space import code_row, spec_row, summary  # noqa: E402
 
 SESSION = "evaluation"
+STOP = ("quota_exceeded", "model_auth", "model_not_found", "model_config")
 
 
 def ask(address: str, endpoint: str, payload: dict) -> dict:
@@ -25,6 +27,10 @@ def ask(address: str, endpoint: str, payload: dict) -> dict:
 
 def message(address: str, **fields: object) -> dict:
     return ask(address, "message", {"request_id": str(uuid.uuid4()), "session_id": SESSION, **fields})
+
+
+def stops(row: dict) -> bool:
+    return row["status"] == "ERROR" and row.get("error") in STOP
 
 
 def steps(cases: list, parts: set) -> list:
@@ -48,12 +54,8 @@ def run_step(address: str, kind: str, name: str, item: object) -> dict:
         return {"kind": kind, **spec_row(name, item.follow_up_gold, response)}
     confirm = message(address, message="", edited_spec=item["spec"])
     if confirm.get("phase") != "confirm" or confirm.get("spec_status") != "VALID":
-        return {
-            "kind": kind,
-            **code_row(
-                name, confirm if confirm.get("phase") == "error" else {"phase": "error", "code": "not_confirmed"}
-            ),
-        }
+        failed = confirm if confirm.get("phase") == "error" else {"phase": "error", "code": "not_confirmed"}
+        return {"kind": kind, **code_row(name, failed)}
     done = ask(address, "approve", {"request_id": confirm["request_id"], "action": "approve"})
     return {"kind": kind, **code_row(name, done)}
 
@@ -67,6 +69,7 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--model", required=True)
     parser.add_argument("--space-commit", required=True)
     parser.add_argument("--parts", default="spec,follow,code")
+    parser.add_argument("--pause", type=float, default=0.0)
     args = parser.parse_args(argv)
     cases = load_cases(args.data)
     done = {}
@@ -84,7 +87,11 @@ def main(argv: list | None = None) -> int:
             done[(kind, name)] = row
             log.write(json.dumps(row) + "\n")
             log.flush()
-            print(f"{kind} {name}: {row['status']}", flush=True)
+            print(f"{kind} {name}: {row['status']} {row.get('error', '')}".rstrip(), flush=True)
+            if stops(row):
+                print(f"Stopped: {row['error']}. {row.get('message', '')} Run again later to continue.", flush=True)
+                break
+            time.sleep(args.pause)
     rows = list(done.values())
     spec_rows = [row for row in rows if row["kind"] in ("spec", "follow")]
     code_rows = [row for row in rows if row["kind"] == "code"]
