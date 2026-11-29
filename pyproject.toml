@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "text2part"
 version = "0.1.0"
-description = "Text-to-CAD part generation for FreeCAD with a fine-tuned small language model and a measurement-driven repair loop"
+description = "Text-to-CAD part generation for FreeCAD: an agent writes restricted CadQuery code and every part is checked geometrically"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -13,6 +13,7 @@ requires-python = ">=3.11"
 dependencies = [
     "cadquery==2.8.0",
     "pydantic==2.12.5",
+    "pyparsing==3.3.3",
 ]
 
 [project.optional-dependencies]

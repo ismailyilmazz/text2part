@@ -5,10 +5,12 @@ import re
 import threading
 import traceback
 from contextlib import contextmanager
+from importlib.metadata import PackageNotFoundError, distribution
 
 from langgraph.types import Command
 
 from text2part.agent.models import ModelError
+from text2part.agent.prompts import PROMPT_VERSION
 
 REQUEST_ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 MAX_MESSAGE = 4000
@@ -22,6 +24,18 @@ RECURSION_LIMIT = 60
 
 class BadRequest(Exception):
     pass
+
+
+def installed_commit() -> str | None:
+    try:
+        details = json.loads(distribution("text2part").read_text("direct_url.json") or "{}")
+    except (PackageNotFoundError, ValueError):
+        return None
+    commit = (details.get("vcs_info") or {}).get("commit_id") if isinstance(details, dict) else None
+    return commit if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit) else None
+
+
+CODE_COMMIT = installed_commit()
 
 
 def error(code: str, message: str, request_id: object = None, retry_after: int | None = None) -> dict:
@@ -174,11 +188,18 @@ class Service:
             "session_id": values.get("session_id"),
             "base_revision": values.get("base_revision"),
             "model_calls": len(values.get("model_calls", [])),
+            "prompt_version": PROMPT_VERSION,
+            "code_commit": CODE_COMMIT,
         }
+        report = values.get("spec_report") or {}
         if values.get("result") is not None:
-            return {**response, "phase": "done", "result": encode_result(values["result"])}
+            checked = {
+                "status": values.get("spec_status"),
+                "issues": report.get("issues", []),
+                "unsupported": report.get("unsupported", []),
+            }
+            return {**response, "phase": "done", "result": encode_result(values["result"]), "spec_report": checked}
         if "confirm_spec" in snapshot.next:
-            report = values.get("spec_report") or {}
             return {
                 **response,
                 "phase": "confirm",

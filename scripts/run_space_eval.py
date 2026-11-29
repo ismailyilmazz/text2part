@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import sys
 import time
 import uuid
@@ -16,6 +17,8 @@ from text2part.evaluation.space import code_row, spec_row, summary  # noqa: E402
 
 SESSION = "evaluation"
 STOP = ("quota_exceeded", "model_auth", "model_not_found", "model_config")
+SHORT_WAIT = 120
+RETRIES = 6
 
 
 def ask(address: str, endpoint: str, payload: dict) -> dict:
@@ -31,6 +34,34 @@ def message(address: str, **fields: object) -> dict:
 
 def stops(row: dict) -> bool:
     return row["status"] == "ERROR" and row.get("error") in STOP
+
+
+def commit(value: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{40}", value):
+        raise argparse.ArgumentTypeError("give the full 40 character commit SHA of the Space")
+    return value
+
+
+def foreign(row: dict, expected: str) -> bool:
+    return row["status"] != "ERROR" and row.get("code_commit") != expected
+
+
+def earlier_rows(path: Path, expected: str) -> dict:
+    done = {}
+    if not path.exists():
+        return done
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if foreign(row, expected):
+            raise SystemExit(f"{path} holds results of commit {row.get('code_commit')}; use a new log file.")
+        if row["status"] != "ERROR":
+            done[(row["kind"], row["case"])] = row
+    return done
+
+
+def check_out(path: Path, expected: str) -> None:
+    if path.exists() and json.loads(path.read_text(encoding="utf-8")).get("config", {}).get("space_commit") != expected:
+        raise SystemExit(f"{path} holds another experiment; choose a new output file.")
 
 
 def steps(cases: list, parts: set) -> list:
@@ -67,41 +98,51 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", required=True)
-    parser.add_argument("--space-commit", required=True)
+    parser.add_argument("--space-commit", type=commit, required=True)
     parser.add_argument("--parts", default="spec,follow,code")
     parser.add_argument("--pause", type=float, default=0.0)
     args = parser.parse_args(argv)
     cases = load_cases(args.data)
-    done = {}
-    if args.log.exists():
-        for line in args.log.read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
-            if row["status"] != "ERROR":
-                done[(row["kind"], row["case"])] = row
+    check_out(args.out, args.space_commit)
+    done = earlier_rows(args.log, args.space_commit)
     args.log.parent.mkdir(parents=True, exist_ok=True)
     with args.log.open("a", encoding="utf-8") as log:
         for kind, name, item in steps(cases, set(args.parts.split(","))):
             if (kind, name) in done:
                 continue
-            row = run_step(args.space, kind, name, item)
-            done[(kind, name)] = row
-            log.write(json.dumps(row) + "\n")
-            log.flush()
-            print(f"{kind} {name}: {row['status']} {row.get('error', '')}".rstrip(), flush=True)
+            for _ in range(RETRIES):
+                row = run_step(args.space, kind, name, item)
+                if foreign(row, args.space_commit):
+                    break
+                done[(kind, name)] = row
+                log.write(json.dumps(row) + "\n")
+                log.flush()
+                print(f"{kind} {name}: {row['status']} {row.get('error', '')}".rstrip(), flush=True)
+                if not (stops(row) and row.get("retry_after", SHORT_WAIT + 1) <= SHORT_WAIT):
+                    break
+                time.sleep(row["retry_after"] + 2)
+            if foreign(row, args.space_commit):
+                print(f"Stopped: the Space runs commit {row.get('code_commit')}, not {args.space_commit}.", flush=True)
+                break
             if stops(row):
                 print(f"Stopped: {row['error']}. {row.get('message', '')} Run again later to continue.", flush=True)
                 break
             time.sleep(args.pause)
     rows = list(done.values())
-    spec_rows = [row for row in rows if row["kind"] in ("spec", "follow")]
-    code_rows = [row for row in rows if row["kind"] == "code"]
-    config = {"space": args.space, "space_commit": args.space_commit, "parts": args.parts, "max_repairs": 3}
+    config = {
+        "space": args.space,
+        "space_commit": args.space_commit,
+        "prompt_versions": sorted({row["prompt_version"] for row in rows if row.get("prompt_version")}),
+        "parts": args.parts,
+        "max_repairs": 3,
+    }
     result = result_file("space_baseline", config, args.model, data_version(args.data), rows)
-    result["summary"] = summary(spec_rows, code_rows)
+    result["summary"] = summary(rows)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(result["summary"]))
-    return 0 if not any(row["status"] == "ERROR" for row in rows) else 1
+    finished = len(rows) == len(steps(cases, set(args.parts.split(","))))
+    return 0 if finished and not any(row["status"] == "ERROR" for row in rows) else 1
 
 
 if __name__ == "__main__":

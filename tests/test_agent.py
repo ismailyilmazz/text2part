@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from scripts.check_space_api import call_endpoint
 from text2part.agent import prompts
+from text2part.agent import service as service_module
 from text2part.agent.graph import Agent, apply_effects, build_graph
 from text2part.agent.models import ModelError, ScriptedModel
 from text2part.agent.parsing import extract_code, extract_json
@@ -239,6 +241,40 @@ def test_unsupported_spec_ends_without_code_generation():
     response = start(service, new_id())
     assert (response["phase"], response["result"]["outcome"]) == ("done", "UNSUPPORTED")
     assert model.count() == 1
+    assert response["spec_report"]["status"] == "UNSUPPORTED"
+    assert [item["feature"] for item in response["spec_report"]["unsupported"]] == ["counterbore"]
+    assert "U_DECLARED" in [issue["code"] for issue in response["spec_report"]["issues"]]
+    assert response["prompt_version"] == prompts.PROMPT_VERSION
+
+
+class Installed:
+    def __init__(self, text: str | None):
+        self.text = text
+
+    def read_text(self, name: str) -> str | None:
+        return self.text if name == "direct_url.json" else None
+
+
+@pytest.mark.parametrize(
+    ("found", "commit"),
+    [
+        ('{"url": "https://x", "vcs_info": {"vcs": "git", "commit_id": "' + "a1" * 20 + '"}}', "a1" * 20),
+        ('{"url": "https://x", "vcs_info": {"vcs": "git", "commit_id": "main"}}', None),
+        ('{"url": "file:///x", "dir_info": {"editable": true}}', None),
+        ("[1, 2]", None),
+        ("not json", None),
+        (None, None),
+        (KeyError, None),
+    ],
+)
+def test_the_server_reports_the_commit_it_was_installed_from(monkeypatch, found, commit):
+    def distribution(name: str) -> Installed:
+        if found is KeyError:
+            raise service_module.PackageNotFoundError(name)
+        return Installed(found)
+
+    monkeypatch.setattr(service_module, "distribution", distribution)
+    assert service_module.installed_commit() == commit
 
 
 def test_invalid_spec_is_retried_once_with_its_problems():
@@ -608,4 +644,20 @@ def test_prompt_examples_are_valid_and_not_golden_parts():
     assert "M6 6.4/6.6/7.0" in prompts.SPEC_RULES
     assert "M6 5, M8 6.8" in prompts.SPEC_RULES and '"thread"' in prompts.SPEC_RULES
     assert "the pitch in that direction is 0" in prompts.SPEC_RULES
+    assert '"manufacturing_tolerance": "f", "m", "c" or "v"' in prompts.SPEC_RULES
+    assert "ISO 2768-m, ISO 2768-c or ISO 2768-v" in prompts.SPEC_RULES and "never report" in prompts.SPEC_RULES
+    assert "keep the existing value unless the user explicitly changes it" in prompts.edit_prompt({}, "", "thicker")
+    assert re.fullmatch(r"[0-9a-f]{12}", prompts.PROMPT_VERSION)
     assert rcq_source(examples[1]) in prompts.CODE_RULES
+
+
+def test_the_prompt_version_changes_with_the_tables_inside_the_prompt():
+    script = (
+        "import text2part.core.spec as spec\n"
+        "spec.TAP_DRILL['M8'] = 6.9\n"
+        "from text2part.agent import prompts\n"
+        "print(prompts.PROMPT_VERSION, 'M8 6.9' in prompts.SPEC_RULES)\n"
+    )
+    completed = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
+    version, changed = completed.stdout.split()
+    assert completed.returncode == 0 and changed == "True" and version != prompts.PROMPT_VERSION

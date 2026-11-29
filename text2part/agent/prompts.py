@@ -1,4 +1,6 @@
+import hashlib
 import json
+from pathlib import Path
 
 from text2part.core.source import rcq_source
 from text2part.core.spec import ISO_273, TAP_DRILL, check_proposal
@@ -57,7 +59,8 @@ The spec has this shape:
  "body": {{"length": number, "width": number, "height": number}},
  "corner_radius": number (optional; rounds the four vertical edges of the body),
  "holes": [{{"diameter": number, "depth": number or "through", "placement": placement, "thread": size (optional)}}],
- "pockets": [{{"center": [x, y], "length": number, "width": number, "depth": number, "corner_radius": number (optional)}}]}}
+ "pockets": [{{"center": [x, y], "length": number, "width": number, "depth": number, "corner_radius": number (optional)}}],
+ "manufacturing_tolerance": "f", "m", "c" or "v" (optional; ISO 2768 general tolerance class)}}
 A placement is one of:
  {{"kind": "explicit", "centers": [[x, y], ...]}}
  {{"kind": "corners", "inset": number}} (one hole near each corner, inset from both edges)
@@ -79,6 +82,11 @@ Rules:
 - Tapped (threaded) metric coarse holes from M1.6 to M12 are supported: write the size in "thread" and use the tap
   drill size as the diameter (mm): {tap_table()}. The thread itself is not modelled. Any other thread (fine pitch,
   other sizes, external threads) goes to "unsupported" as the feature "thread".
+- General tolerance: the optional field "manufacturing_tolerance" takes "f", "m", "c" or "v". If the user explicitly
+  gives ISO 2768-f, ISO 2768-m, ISO 2768-c or ISO 2768-v, store that letter. These classes are supported: never report
+  them as unsupported. When editing, keep the existing value unless the user explicitly changes it. Never invent a
+  class: if the user asks for ISO 2768 without naming the class, ask which class. The class is recorded in the
+  specification only; it does not change the geometry.
 - Anything else outside these rules goes to "unsupported" as {{"feature": name, "detail": short text}},
   with name one of: {FEATURES}.
 
@@ -140,3 +148,7 @@ def repair_prompt(spec: dict, program: str, feedback: str) -> str:
             "Write the corrected program.",
         ]
     )
+
+
+PROMPT_SOURCE = Path(__file__).read_bytes().replace(b"\r\n", b"\n")
+PROMPT_VERSION = hashlib.sha256(b"\0".join([PROMPT_SOURCE, SPEC_RULES.encode(), CODE_RULES.encode()])).hexdigest()[:12]

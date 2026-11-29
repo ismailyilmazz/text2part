@@ -13,6 +13,7 @@ MAX_DEPTH = 40
 MAX_SEQUENCE = 512
 MAX_NESTING = 2
 MAX_STRING = 32
+MAX_SELECTOR = 3 * MAX_STRING
 MAX_NAME = 64
 NUMBER_LIMIT = 1e4
 MAX_TAPER = 89.0
@@ -185,9 +186,9 @@ def tokenize_selector(text: str) -> list[str]:
     return tokens
 
 
-def parse_selector(text: str) -> str:
-    if len(text) > MAX_STRING:
-        raise ValueError(f"a selector may have at most {MAX_STRING} characters")
+def selector_tree(text: str) -> tuple:
+    if len(text) > MAX_SELECTOR:
+        raise ValueError(f"a selector may have at most {MAX_SELECTOR} characters")
     tokens = tokenize_selector(text)
     position = 0
 
@@ -199,40 +200,63 @@ def parse_selector(text: str) -> str:
         position += 1
         return tokens[position - 1]
 
-    def factor() -> str:
+    def factor() -> tuple:
         token = peek()
         if token == "not":
             take()
-            return "not " + factor()
+            return ("not", factor())
         if token == "(":
             take()
             inner = union()
             if peek() != ")":
                 raise ValueError("missing closing parenthesis in selector")
             take()
-            return "(" + inner + ")"
+            return inner
         if token is not None and token[-1] in SELECTOR_AXES:
-            return take()
+            return ("atom", take())
         raise ValueError("a selector needs an axis such as >Z")
 
-    def intersection() -> str:
-        parts = [factor()]
-        while peek() == "and":
+    def chain(kind: str, part: object) -> tuple:
+        parts = []
+        while True:
+            node = part()
+            parts.extend(node[1] if node[0] == kind else [node])
+            if peek() != kind:
+                break
             take()
-            parts.append(factor())
-        return " and ".join(parts)
+        return parts[0] if len(parts) == 1 else (kind, tuple(parts))
 
-    def union() -> str:
-        parts = [intersection()]
-        while peek() == "or":
-            take()
-            parts.append(intersection())
-        return " or ".join(parts)
+    def intersection() -> tuple:
+        return chain("and", factor)
+
+    def union() -> tuple:
+        return chain("or", intersection)
 
     result = union()
     if position != len(tokens):
         raise ValueError("unexpected text after selector")
     return result
+
+
+def render_selector(node: tuple, operand: bool = False) -> str:
+    kind = node[0]
+    if kind == "atom":
+        return node[1]
+    if kind == "not":
+        inner = node[1]
+        text = "not " + (inner[1] if inner[0] == "atom" else "(" + render_selector(inner) + ")")
+        return "(" + text + ")" if operand else text
+    parts = []
+    for child in node[1]:
+        if kind == "and" and child[0] == "or":
+            parts.append("(" + render_selector(child) + ")")
+        else:
+            parts.append(render_selector(child, operand=True))
+    return f" {kind} ".join(parts)
+
+
+def parse_selector(text: str) -> str:
+    return render_selector(selector_tree(text))
 
 
 def conform_point(value: object) -> object:

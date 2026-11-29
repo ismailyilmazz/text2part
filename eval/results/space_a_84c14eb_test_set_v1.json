@@ -1,0 +1,796 @@
+{
+ "kind": "space_baseline",
+ "model": "gemini-3-flash-preview",
+ "data_version": "test_set_v1:4315447280ad",
+ "date": "2026-11-29T13:45:52+00:00",
+ "config": {
+  "space": "https://ismailylmz283-text2part.hf.space",
+  "space_commit": "84c14eb",
+  "parts": "spec,follow,code",
+  "max_repairs": 3
+ },
+ "summary": {
+  "spec": {
+   "cases": 22,
+   "correct": 17,
+   "by_status": {
+    "VALID": {
+     "cases": 22,
+     "correct": 17
+    }
+   }
+  },
+  "spec_parts": {
+   "cases": 22,
+   "correct": {
+    "valid": 20,
+    "exact": 17,
+    "body": 20,
+    "corner_radius": 20,
+    "tolerance": 17,
+    "holes": 20,
+    "threads": 20,
+    "pockets": 20
+   }
+  },
+  "code": {
+   "cases": 23,
+   "verified_by_budget": {
+    "0": 20,
+    "1": 20,
+    "2": 20,
+    "3": 20
+   },
+   "errors": 1
+  },
+  "model_calls": 48
+ },
+ "cases": [
+  {
+   "kind": "spec",
+   "case": "t01",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": false,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": false,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": false
+  },
+  {
+   "kind": "follow",
+   "case": "t01:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": false,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": false,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": false
+  },
+  {
+   "kind": "code",
+   "case": "t01",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t01:follow_up",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t02",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t02",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t03",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t03",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t04",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t05",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "follow",
+   "case": "t05:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t05",
+   "status": "FAIL",
+   "attempts": [
+    "ERROR",
+    "ERROR"
+   ],
+   "model_calls": 2,
+   "budgets": {
+    "0": false,
+    "1": false,
+    "2": false,
+    "3": false
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t05:follow_up",
+   "status": "FAIL",
+   "attempts": [
+    "ERROR",
+    "FAIL",
+    "ERROR",
+    "ERROR"
+   ],
+   "model_calls": 4,
+   "budgets": {
+    "0": false,
+    "1": false,
+    "2": false,
+    "3": false
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t06",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t07",
+   "expected": "VALID",
+   "status": "UNSUPPORTED",
+   "model_calls": 1,
+   "parts": {
+    "valid": false,
+    "exact": false,
+    "body": false,
+    "corner_radius": false,
+    "tolerance": false,
+    "holes": false,
+    "threads": false,
+    "pockets": false
+   },
+   "correct": false
+  },
+  {
+   "kind": "follow",
+   "case": "t07:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": false,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": false,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": false
+  },
+  {
+   "kind": "code",
+   "case": "t07",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t08",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t08",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "follow",
+   "case": "t09:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "follow",
+   "case": "t11:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t20",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "follow",
+   "case": "t03:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t03:follow_up",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t04",
+   "expected": "VALID",
+   "status": "UNSUPPORTED",
+   "model_calls": 1,
+   "parts": {
+    "valid": false,
+    "exact": false,
+    "body": false,
+    "corner_radius": false,
+    "tolerance": false,
+    "holes": false,
+    "threads": false,
+    "pockets": false
+   },
+   "correct": false
+  },
+  {
+   "kind": "spec",
+   "case": "t06",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t07:follow_up",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t09",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t09",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t09:follow_up",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t10",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t10",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t11",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t11",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t11:follow_up",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t12",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t12",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t13",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t13",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t14",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "follow",
+   "case": "t14:follow_up",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t14",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "code",
+   "case": "t14:follow_up",
+   "status": "VERIFIED",
+   "attempts": [
+    "VERIFIED"
+   ],
+   "model_calls": 1,
+   "budgets": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+   }
+  },
+  {
+   "kind": "spec",
+   "case": "t15",
+   "expected": "VALID",
+   "status": "VALID",
+   "model_calls": 1,
+   "parts": {
+    "valid": true,
+    "exact": true,
+    "body": true,
+    "corner_radius": true,
+    "tolerance": true,
+    "holes": true,
+    "threads": true,
+    "pockets": true
+   },
+   "correct": true
+  },
+  {
+   "kind": "code",
+   "case": "t15",
+   "status": "ERROR",
+   "attempts": [],
+   "model_calls": null,
+   "budgets": {
+    "0": false,
+    "1": false,
+    "2": false,
+    "3": false
+   },
+   "error": "quota_exceeded",
+   "message": "Gemini rate limit or daily quota reached (HTTP 429, RESOURCE_EXHAUSTED). Try again in 3600 seconds.",
+   "retry_after": 3600
+  }
+ ]
+}

@@ -207,9 +207,12 @@ def test_enabled_cannot_be_widened_beyond_the_table():
         (">Z", ">Z"),
         ("Z", "Z"),
         ("  |X   or |Y ", "|X or |Y"),
-        ("not(>Z)", "not (>Z)"),
+        ("not(>Z)", "not >Z"),
         ("(>Z or <Z) and |X", "(>Z or <Z) and |X"),
-        ("#Z and not +X or -Y", "#Z and not +X or -Y"),
+        ("#Z and not +X or -Y", "#Z and (not +X) or -Y"),
+        ("not (>Z or <Z)", "not (>Z or <Z)"),
+        ("((>Z) and (<Z)) and |X", ">Z and <Z and |X"),
+        ("not not >Z", "not (not >Z)"),
     ],
 )
 def test_selectors_are_parsed_and_normalised(text, canonical):
