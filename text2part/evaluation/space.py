@@ -6,6 +6,7 @@ from text2part.evaluation.score import compare
 BUDGETS = (0, 1, 2, 3)
 FEATURES = get_args(UnsupportedName)
 MAX_PATH = 80
+EXTRA = {"UNSUPPORTED": "unexpected_features", "INVALID": "unexpected_codes"}
 
 
 def dicts(value: object) -> list:
@@ -66,8 +67,23 @@ def output_of(response: dict) -> dict:
     }
 
 
-def covers(target: str, missing: str) -> bool:
-    return target == missing or target.startswith(missing + ".")
+def under(target: str, path: str) -> bool:
+    return target.startswith(path + ".")
+
+
+def question_paths(gold: dict, questions: list) -> dict:
+    targets = {target for question in questions for target in question["targets"]}
+    untargeted = any(not question["targets"] for question in questions)
+    found = {"covered": [], "review": [], "missed": []}
+    for path in gold["missing"]:
+        choices = gold.get("targets", {}).get(path, [[path]])
+        if any(set(choice) <= targets for choice in choices):
+            found["covered"].append(path)
+        elif untargeted or any(under(target, path) for target in targets):
+            found["review"].append(path)
+        else:
+            found["missed"].append(path)
+    return found
 
 
 def versions_of(response: dict) -> dict:
@@ -82,6 +98,7 @@ def spec_row(case_id: str, gold: dict, response: dict) -> dict:
         "status": status,
         "model_calls": response.get("model_calls"),
         **versions_of(response),
+        "scoring": "auto",
     }
     if status == "ERROR":
         return {**row, **error_of(response), "correct": False}
@@ -92,21 +109,24 @@ def spec_row(case_id: str, gold: dict, response: dict) -> dict:
         row["parts"] = parts
         row["correct"] = status == "VALID" and parts["exact"]
     elif gold["status"] == "UNSUPPORTED":
-        found = set(output["unsupported"])
-        row["missed_features"] = sorted(set(gold["features"]) - found)
+        found, expected = set(output["unsupported"]), set(gold["features"])
+        row["missed_features"] = sorted(expected - found)
+        row["unexpected_features"] = sorted(found - expected)
         row["correct"] = status == "UNSUPPORTED" and not row["missed_features"]
     elif gold["status"] == "INVALID":
-        codes = {issue["code"] for issue in output["issues"]}
-        row["missed_codes"] = sorted(set(gold["codes"]) - codes)
+        codes, expected = {issue["code"] for issue in output["issues"]}, set(gold["codes"])
+        row["missed_codes"] = sorted(expected - codes)
+        row["unexpected_codes"] = sorted(codes - expected)
         row["correct"] = status == "INVALID" and not row["missed_codes"]
     else:
-        targets = [target for question in output["questions"] for target in question["targets"]]
-        missed = [path for path in gold["missing"] if not any(covers(target, path) for target in targets)]
-        row["missed_paths"] = missed
-        row["correct"] = status == "NEEDS_ANSWER" and not missed
-        row["target_unknown"] = (
-            status == "NEEDS_ANSWER" and bool(missed) and any(not item["targets"] for item in output["questions"])
-        )
+        paths = question_paths(gold, output["questions"])
+        row["missed_paths"], row["review_paths"] = paths["missed"], paths["review"]
+        if status != "NEEDS_ANSWER" or paths["missed"]:
+            row["correct"] = False
+        elif paths["review"]:
+            row["correct"], row["scoring"] = None, "manual_review"
+        else:
+            row["correct"] = True
     return row
 
 
@@ -127,24 +147,32 @@ def code_row(case_id: str, response: dict) -> dict:
     }
 
 
+def counts(rows: list) -> dict:
+    scored = [row for row in rows if row["scoring"] == "auto"]
+    return {
+        "cases": len(rows),
+        "scored_cases": len(scored),
+        "manual_review_cases": len(rows) - len(scored),
+        "correct": sum(1 for row in scored if row["correct"]),
+    }
+
+
 def spec_summary(rows: list) -> dict:
     by_status = {}
-    for row in rows:
-        bucket = by_status.setdefault(row["expected"], {"cases": 0, "correct": 0})
-        bucket["cases"] += 1
-        bucket["correct"] += int(row["correct"])
-        if row["expected"] == "NEEDS_ANSWER":
-            bucket["target_unknown"] = bucket.get("target_unknown", 0) + int(row.get("target_unknown", False))
+    for expected in sorted({row["expected"] for row in rows}):
+        group = [row for row in rows if row["expected"] == expected]
+        by_status[expected] = counts(group)
+        if expected in EXTRA:
+            by_status[expected]["with_unexpected"] = sum(1 for row in group if row.get(EXTRA[expected]))
     valid = [row for row in rows if row["expected"] == "VALID" and "parts" in row]
     parts = {}
     for row in valid:
         for key, value in row["parts"].items():
             parts[key] = parts.get(key, 0) + int(value)
     return {
-        "cases": len(rows),
-        "correct": sum(int(row["correct"]) for row in rows),
+        **counts(rows),
         "errors": sum(1 for row in rows if row["status"] == "ERROR"),
-        "by_status": dict(sorted(by_status.items())),
+        "by_status": by_status,
         "parts": {"cases": len(valid), "correct": parts},
     }
 

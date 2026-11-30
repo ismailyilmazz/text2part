@@ -1084,7 +1084,28 @@
   "status": "NEEDS_ANSWER",
   "missing": [
    "holes.0.placement"
-  ]
+  ],
+  "targets": {
+   "holes.0.placement": [
+    [
+     "holes.0.placement.inset"
+    ],
+    [
+     "holes.0.placement.centers.0.0",
+     "holes.0.placement.centers.0.1",
+     "holes.0.placement.centers.1.0",
+     "holes.0.placement.centers.1.1",
+     "holes.0.placement.centers.2.0",
+     "holes.0.placement.centers.2.1",
+     "holes.0.placement.centers.3.0",
+     "holes.0.placement.centers.3.1"
+    ],
+    [
+     "holes.0.placement.pitch_x",
+     "holes.0.placement.pitch_y"
+    ]
+   ]
+  }
  },
  "t30": {
   "status": "NEEDS_ANSWER",
@@ -1102,7 +1123,20 @@
   "status": "NEEDS_ANSWER",
   "missing": [
    "holes.0.placement"
-  ]
+  ],
+  "targets": {
+   "holes.0.placement": [
+    [
+     "holes.0.placement.center.0"
+    ],
+    [
+     "holes.0.placement.centers.0.0",
+     "holes.0.placement.centers.1.0",
+     "holes.0.placement.centers.2.0",
+     "holes.0.placement.centers.3.0"
+    ]
+   ]
+  }
  },
  "t33": {
   "status": "INVALID",
