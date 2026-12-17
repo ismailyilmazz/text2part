@@ -7,12 +7,15 @@ import sys
 import time
 from pathlib import Path
 
-from scripts.stress_builder import crowded_spec
-from text2part.core.source import rcq_source
-from text2part.core.spec import Spec, check_proposal, expand_holes
-from text2part.core.verify import DIFFERENCE_LIMIT, IDENTITY_LIMIT, VERIFIED, verify
-from text2part.rcq.compiler import compile_source
-from text2part.rcq.worker import evaluate
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from scripts.stress_builder import crowded_spec  # noqa: E402
+from text2part.core.source import rcq_source  # noqa: E402
+from text2part.core.spec import Spec, check_proposal, expand_holes  # noqa: E402
+from text2part.core.verify import DIFFERENCE_LIMIT, IDENTITY_LIMIT, VERIFIED, verify  # noqa: E402
+from text2part.rcq.compiler import compile_source  # noqa: E402
+from text2part.rcq.worker import evaluate  # noqa: E402
 
 GOLDEN = Path(__file__).resolve().parent.parent / "tests" / "golden" / "specs"
 DEFAULT_SEED = 20261118

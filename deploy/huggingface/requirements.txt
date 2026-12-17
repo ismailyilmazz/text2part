@@ -1,2 +1,2 @@
 torch==2.11.0
-text2part[server] @ git+https://github.com/ismailyilmazz/text2part.git@84c14ebe8bc40dc3b306ef6a7bd84c17cb7b49a4
+text2part[server] @ git+https://github.com/ismailyilmazz/text2part.git@ead687c62d2ee983c197a7e8aad19c015e261df6
